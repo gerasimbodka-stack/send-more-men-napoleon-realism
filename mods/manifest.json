@@ -1,0 +1,12 @@
+{
+  "name": "Send More Men Mod Loader",
+  "version": "1.0.0",
+  "mods": [
+    {
+      "id": "napoleon-realism",
+      "name": "Napoleonic Realism & Bayonet Overhaul",
+      "entry": "./napoleon-realism/index.js",
+      "enabled": true
+    }
+  ]
+}
