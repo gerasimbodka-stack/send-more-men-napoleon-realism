@@ -1,5 +1,18 @@
 // External Mod Loader for SEND MORE MEN
 (async function bootMods() {
+  // Recover if engine auto-resolution scaler degraded lv-rsauto below 100%
+  try {
+    const rs = JSON.parse(localStorage.getItem('lv-rsauto') || 'null');
+    if (rs && rs.i > 0) {
+      localStorage.setItem('lv-rsauto', JSON.stringify({ i: 0, px: rs.px || (innerWidth * innerHeight) }));
+      if (!sessionStorage.getItem('smm-rs-fixed')) {
+        sessionStorage.setItem('smm-rs-fixed', '1');
+        location.reload();
+        return;
+      }
+    }
+  } catch (_) {}
+
   const M = window.__smmMod;
   if (!M) {
     console.error('[SMM-ModLoader] Missing window.__smmMod bridge');
