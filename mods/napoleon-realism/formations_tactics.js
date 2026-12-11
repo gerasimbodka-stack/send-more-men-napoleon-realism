@@ -485,6 +485,7 @@ export function initFormationsAndTactics(M, registry) {
           squareCenter: null,
           cavNear: false,
           cavClearT: now,
+          autoChargeUntil: 0,
           cohesion: 1,
           moveTarget: null,
           distToMoveTarget: 0,
@@ -504,6 +505,31 @@ export function initFormationsAndTactics(M, registry) {
         const rep = bUnits[0];
         const explicitOverride = (rep.cmdG && tacState.groupOverrides.get(rep.cmdG)) || (teamOverride && teamOverride !== POSTURE.AUTO ? teamOverride : null);
 
+        // Compute body morale & leadership for autonomous bayonet shock decisions
+        let bodyMorSum = 0, bodyMorN = 0, bodyHasLeader = false, bodyHasElite = false;
+        for (const u of bUnits) {
+          if (u.mor != null) { bodyMorSum += u.mor; bodyMorN++; }
+          const r = getUnitRole(u);
+          if (r === 'officer' || r === 'standard') bodyHasLeader = true;
+          if (r === 'elite') bodyHasElite = true;
+        }
+        const bodyAvgMor = bodyMorN ? bodyMorSum / bodyMorN : 100;
+        const enemyShaken = !!(nearEnemy && (nearEnemy.morS === 'wavering' || nearEnemy.morS === 'broken'));
+        const aggressiveDoctrine = !!((A.D && A.D.doctrine === 'attack') || bodyHasElite);
+        const canAutoCharge =
+          !prev.cavNear &&
+          !mostlyInCover &&
+          bUnits.length >= 6 &&
+          bodyAvgMor >= 55 &&
+          nearEnemy &&
+          !isCavalry(nearEnemy) &&
+          ((enemyShaken && minEnemyDist < 14) || (aggressiveDoctrine && bodyHasLeader && minEnemyDist < 10));
+
+        if (canAutoCharge && now >= (prev.autoChargeUntil || 0)) {
+          prev.autoChargeUntil = now + 4.5;
+          shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'charge', 6);
+        }
+
         let nextPosture = POSTURE.AUTO;
         if (explicitOverride) {
           nextPosture = explicitOverride;
@@ -513,6 +539,8 @@ export function initFormationsAndTactics(M, registry) {
             shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'square', 5);
           }
           nextPosture = POSTURE.SQUARE;
+        } else if (now < (prev.autoChargeUntil || 0) && !mostlyInCover && nearEnemy && !isCavalry(nearEnemy) && minEnemyDist < 18 && bodyAvgMor >= 45) {
+          nextPosture = POSTURE.CHARGE;
         }
 
         // Only compute custom slots when in SQUARE or explicit HUD override (otherwise vanilla handles Line/Column/Cover/AI General!)

@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   moraleAndCommand: true,
   cavalryOverhaul: true,
   hudEnabled: true,
+  showHudPill: false,
   bayonetLethality: 1.15,
   moraleShockScale: 1.0,
 };

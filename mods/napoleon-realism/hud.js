@@ -163,6 +163,7 @@ export function initHud(M) {
   function renderSettingsHtml() {
     const items = [
       ['enabled', 'Мод включён (глобально)'],
+      ['showHudPill', 'Показывать кнопку [F9] на экране'],
       ['bayonetOverhaul', 'Штыковой бой, фехтование и шок'],
       ['formationsAndTactics', 'Тактики: Колонна / Линия / Каре / Застрельщики'],
       ['blackPowderAndWeather', 'Дым пороха, загрязнение и осечки в дождь'],
@@ -191,7 +192,9 @@ export function initHud(M) {
   function render() {
     const inBattle = M.bX && (M.bX.phase === 'fight' || M.bX.phase === 'deploy');
     const nap = inBattle && isNapoleonicBattle(M);
-    root.style.display = nap || expanded ? 'block' : 'none';
+    const showPill = !!(cfg.hudEnabled && cfg.showHudPill && nap);
+    root.style.display = showPill || expanded ? 'block' : 'none';
+    pill.style.display = showPill || expanded ? 'inline-flex' : 'none';
     if (!cfg.hudEnabled && !expanded) {
       root.style.display = 'none';
       return;
