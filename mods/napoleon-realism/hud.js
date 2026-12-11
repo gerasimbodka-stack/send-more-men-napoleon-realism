@@ -1,4 +1,4 @@
-﻿// Napoleonic Realism Overhaul — Tactical HUD & Settings Overlay
+// Napoleonic Realism Overhaul — Tactical HUD & Settings Overlay
 import { cfg, saveConfig, resetConfig, isNapoleonicBattle } from './config.js';
 import { POSTURE, tacState, setPlayerGroupPosture } from './formations_tactics.js';
 import { bpState } from './blackpowder_morale.js';
