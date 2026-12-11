@@ -36,6 +36,7 @@
 |---|---|
 | ![Volley Fire](assets/shot5.jpg) | ![Cavalry Clash](assets/shot3.jpg) |
 | ![Powder Smoke](assets/shot2.jpg) | ![Battlefield View](assets/shot4.jpg) |
+| ![Hougoumont Wall Defense](assets/shot6.jpg) | ![Bayonet Melee at the Gate](assets/shot7.jpg) |
 
 ---
 

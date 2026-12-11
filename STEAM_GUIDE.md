@@ -21,7 +21,7 @@
 [h2]Установка за 10 секунд[/h2]
 [olist]
 [*]Закрой игру.
-[*]Скачай архив с GitHub Releases: [url=YOUR_GITHUB_RELEASE_URL]Скачать Napoleonic Realism Overhaul[/url]
+[*]Скачай архив с GitHub Releases: [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases]Скачать Napoleonic Realism Overhaul[/url]
 [*]Распакуй в любую папку и запусти [b]install_mod.bat[/b] (скрипт сам найдёт игру, сохранит бэкап [i]app.asar.bak[/i] и установит мод).
 [*]Запускай игру из Steam! Для удаления или игры в онлайн-мультиплеер просто запусти [b]uninstall_mod.bat[/b].
 [/olist]
@@ -46,7 +46,7 @@ Because the in-game Steam Workshop only supports JSON army/map items, this overh
 [h2]1-Click Install[/h2]
 [olist]
 [*]Close [b]SEND MORE MEN[/b].
-[*]Download from GitHub Releases: [url=YOUR_GITHUB_RELEASE_URL]Download Napoleonic Realism Overhaul[/url]
+[*]Download from GitHub Releases: [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases]Download Napoleonic Realism Overhaul[/url]
 [*]Extract and run [b]install_mod.bat[/b] (auto-detects Steam folder and backs up [i]app.asar.bak[/i]).
 [*]Launch via Steam! Run [b]uninstall_mod.bat[/b] anytime to restore vanilla.
 [/olist]
