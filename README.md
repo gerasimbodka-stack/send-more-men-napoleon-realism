@@ -46,3 +46,21 @@ Both methods auto-detect your Steam folder and keep an untouched `app.asar.bak` 
 | ![Line & Square vs Cavalry](assets/shot1.jpg) | ![Volley Fire](assets/shot5.jpg) |
 | ![Cavalry Clash](assets/shot3.jpg) | ![Powder Smoke](assets/shot2.jpg) |
 | ![Hougoumont Wall Defense](assets/shot6.jpg) | ![Bayonet Melee at the Gate](assets/shot7.jpg) |
+
+
+
+---
+
+## Support Development
+
+All mods are completely free. If you enjoy the overhaul and want to leave a tip, you can support the project via Boosty:
+
+[![Support the Mod on Boosty](assets/boosty_banner.jpg)](https://boosty.to/altart/donate)
+
+<p align="center">
+  <a href="https://boosty.to/altart/donate" target="_blank">
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=https://boosty.to/altart/donate&color=D4AF37&bgcolor=0D1117" alt="Boosty QR Code" />
+  </a>
+  <br />
+  <sub>Scan with your phone camera or click the banner above</sub>
+</p>
