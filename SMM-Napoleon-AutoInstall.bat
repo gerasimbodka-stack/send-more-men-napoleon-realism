@@ -1,20 +1,22 @@
 @echo off
-title Napoleonic Realism Overhaul v1.2.1 — Auto-Installer
+title Napoleonic Realism Overhaul v1.2.2 — Auto-Installer
 color 0E
 echo.
 echo  =========================================================
-echo   Napoleonic Realism ^& Bayonet Overhaul v1.2.1
+echo   Napoleonic Realism ^& Bayonet Overhaul v1.2.2
 echo   1-Click Auto-Installer for SEND MORE MEN
 echo  =========================================================
 echo.
 echo  Downloading latest release from GitHub...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%PS%" set "PS=powershell"
+"%PS%" -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
   "$tmp=Join-Path $env:TEMP 'smm_nap_v121';" ^
   "if(Test-Path $tmp){Remove-Item $tmp -Recurse -Force};" ^
   "New-Item -ItemType Directory -Path $tmp | Out-Null;" ^
   "$zip=Join-Path $tmp 'mod.zip';" ^
-  "$url='https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/archive/refs/tags/v1.2.1.zip';" ^
+  "$url='https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/archive/refs/tags/v1.2.2.zip';" ^
   "Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing;" ^
   "Expand-Archive -Path $zip -DestinationPath $tmp -Force;" ^
   "$root=(Get-ChildItem -Path $tmp -Directory | Select-Object -First 1).FullName;" ^
