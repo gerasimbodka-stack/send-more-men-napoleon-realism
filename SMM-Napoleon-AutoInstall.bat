@@ -1,9 +1,9 @@
 @echo off
-title Napoleonic Realism Overhaul v1.2.3 — Auto-Installer
+title Napoleonic Realism Overhaul v1.2.4 — Auto-Installer
 color 0E
 echo.
 echo  =========================================================
-echo   Napoleonic Realism ^& Bayonet Overhaul v1.2.3
+echo   Napoleonic Realism ^& Bayonet Overhaul v1.2.4
 echo   1-Click Auto-Installer for SEND MORE MEN
 echo  =========================================================
 echo.
@@ -16,7 +16,7 @@ if not exist "%PS%" set "PS=powershell"
   "if(Test-Path $tmp){Remove-Item $tmp -Recurse -Force};" ^
   "New-Item -ItemType Directory -Path $tmp | Out-Null;" ^
   "$zip=Join-Path $tmp 'mod.zip';" ^
-  "$url='https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/archive/refs/tags/v1.2.3.zip';" ^
+  "$url='https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/archive/refs/tags/v1.2.4.zip';" ^
   "Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing;" ^
   "Expand-Archive -Path $zip -DestinationPath $tmp -Force;" ^
   "$root=(Get-ChildItem -Path $tmp -Directory | Select-Object -First 1).FullName;" ^
