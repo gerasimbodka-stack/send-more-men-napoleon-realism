@@ -14,22 +14,49 @@ export function initBayonetFencing(M, registry) {
   const Bb = M.Bb;
   if (!Bb || !Bb.prototype) return;
 
-  // 1. Visual bayonet posture in solveMusket (levels bayonet forward during Charge, Square & Hedge Brace)
+  // 1. Visual bayonet posture in solveMusket (guarantees reload drill animation + dynamic running charge pose)
   const origSolveMusket = Bb.prototype.solveMusket;
   if (typeof origSolveMusket === 'function') {
     Bb.prototype.solveMusket = function napSolveMusket() {
+      // Ensure rlMax is valid whenever reload > 0 so vanilla musketDrill reload animation ALWAYS plays!
+      if (this.reload > 0 && (!this.rlMax || this.rlMax <= 1.5 || this.reload > this.rlMax)) {
+        this.rlMax = Math.max(this.reload, (this.rng && this.rng.reload) || 5.6);
+      }
       origSolveMusket.call(this);
       if (!cfg.enabled || !cfg.bayonetOverhaul || isPlayerControlled(this)) return;
-      if (this.weapon !== 'bayonet' || (!this.napCharging && !this.napSquareBrace && !this.napHedgeBrace && !this.napBracedWall)) return;
+      if (this.weapon !== 'bayonet' || !this.mc || this.aimB > 0.25) return;
+      if (this.state !== 'idle' || this.reload > 0) return;
+
       const chargePose = M.Kb && M.Kb.charge;
-      if (!chargePose || !this.mc || this.aimB > 0.25) return;
-      if (this.state === 'idle' && this.reload <= 0) {
-        const blend = this._napSecondRank ? 0.38 : 0.25;
-        this.mc.a += blend * (chargePose.a - this.mc.a);
-        this.mc.gx += blend * (chargePose.gx - this.mc.gx);
-        // Raise 2nd-rank bayonets slightly so they visually stab over Rank 1's shoulders
-        const targetGy = this._napSecondRank ? chargePose.gy - 0.18 : chargePose.gy;
-        this.mc.gy += blend * (targetGy - this.mc.gy);
+      const spd = Math.hypot(this.vx3 || 0, this.vz3 || 0);
+      const t = M.bX ? M.bX.t : 0;
+
+      if (this.napCharging || this.napSquareBrace || this.napHedgeBrace || this.napBracedWall) {
+        if (chargePose) {
+          const blend = this._napSecondRank ? 0.38 : 0.25;
+          this.mc.a += blend * (chargePose.a - this.mc.a);
+          this.mc.gx += blend * (chargePose.gx - this.mc.gx);
+          // Raise 2nd-rank bayonets slightly so they visually stab over Rank 1's shoulders
+          const targetGy = this._napSecondRank ? chargePose.gy - 0.18 : chargePose.gy;
+          this.mc.gy += blend * (targetGy - this.mc.gy);
+          this.mc.two = 1;
+        }
+        // Dynamic running bayonet-charge bob & thrust sway while sprinting
+        if ((this.napCharging || this.chg) && spd > 2.0) {
+          const ph = t * 11.5 + (this.id || 0) * 1.37;
+          const s = Math.sin(ph);
+          const c = Math.cos(ph * 0.5);
+          this.mc.gx += 0.55 + s * 0.42;
+          this.mc.gy += c * 0.24 - 0.12;
+          this.mc.a += s * 0.08;
+        }
+      } else if (spd > 2.4 && (!this.rng || this.reload <= 0)) {
+        // Lively double-time port-arms running animation when advancing without reloading
+        const ph = t * 10.0 + (this.id || 0) * 1.91;
+        const s = Math.sin(ph);
+        this.mc.a += -0.22 + s * 0.09;
+        this.mc.gx += 0.28 + Math.cos(ph) * 0.22;
+        this.mc.gy += -0.25 + s * 0.18;
         this.mc.two = 1;
       }
     };

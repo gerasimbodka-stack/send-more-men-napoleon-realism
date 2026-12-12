@@ -640,6 +640,7 @@ export function initFormationsAndTactics(M, registry) {
         if (this.rng && this.rng.free && (this.mag || 0) <= 0) {
           if (this.reload <= 0) {
             this.reload = (this.rng.reload || 8) * (0.9 + M.jn() * 0.2);
+            this.rlMax = this.reload;
             this.mag = this.rng.mag || 1;
           }
           this.kneel = false;
