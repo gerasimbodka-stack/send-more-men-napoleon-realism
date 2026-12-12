@@ -515,19 +515,19 @@ export function initFormationsAndTactics(M, registry) {
         }
         const bodyAvgMor = bodyMorN ? bodyMorSum / bodyMorN : 100;
         const enemyShaken = !!(nearEnemy && (nearEnemy.morS === 'wavering' || nearEnemy.morS === 'broken'));
-        const aggressiveDoctrine = !!((A.D && A.D.doctrine === 'attack') || bodyHasElite);
+        // Disciplined bayonet charge: only steady high-morale troops press cold steel at very close range
         const canAutoCharge =
           !prev.cavNear &&
           !mostlyInCover &&
           bUnits.length >= 6 &&
-          bodyAvgMor >= 55 &&
+          bodyAvgMor >= 68 &&
           nearEnemy &&
           !isCavalry(nearEnemy) &&
-          ((enemyShaken && minEnemyDist < 14) || (aggressiveDoctrine && bodyHasLeader && minEnemyDist < 10));
+          ((enemyShaken && minEnemyDist < 10.5) || (bodyHasElite && bodyHasLeader && minEnemyDist < 7.5));
 
         if (canAutoCharge && now >= (prev.autoChargeUntil || 0)) {
-          prev.autoChargeUntil = now + 4.5;
-          shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'charge', 6);
+          prev.autoChargeUntil = now + 3.2;
+          shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'charge', 7);
         }
 
         let nextPosture = POSTURE.AUTO;
@@ -539,7 +539,7 @@ export function initFormationsAndTactics(M, registry) {
             shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'square', 5);
           }
           nextPosture = POSTURE.SQUARE;
-        } else if (now < (prev.autoChargeUntil || 0) && !mostlyInCover && nearEnemy && !isCavalry(nearEnemy) && minEnemyDist < 18 && bodyAvgMor >= 45) {
+        } else if (now < (prev.autoChargeUntil || 0) && !mostlyInCover && nearEnemy && !isCavalry(nearEnemy) && minEnemyDist < 13 && bodyAvgMor >= 58) {
           nextPosture = POSTURE.CHARGE;
         }
 
@@ -633,7 +633,22 @@ export function initFormationsAndTactics(M, registry) {
         }
 
         const role = getUnitRole(this);
-        if (role === 'artillery' || role.startsWith('cav_')) {
+        if (role === 'artillery') {
+          const res = origAi.call(this, dt);
+          // Prevent cannons from constantly rolling forward into enemies once inside firing range
+          if (this.gun && res && (res[0] !== 0 || res[1] !== 0)) {
+            const foe = findNearestThreat(M, this, 150);
+            if (foe && foe.d < 135) {
+              const dot = res[0] * (foe.e.x - this.x) + res[1] * (foe.e.z - this.z);
+              if (dot > 0) {
+                res[0] = 0;
+                res[1] = 0;
+              }
+            }
+          }
+          return res;
+        }
+        if (role.startsWith('cav_')) {
           return origAi.call(this, dt);
         }
 
@@ -658,8 +673,8 @@ export function initFormationsAndTactics(M, registry) {
           this.kneel = false;
         }
 
-        // Smart Skirmisher Fall-Back: light infantry (voltigeur/rifle/jaeger) pulls back when heavy foes close in (<11m)
-        if (role === 'skirmish' && !this.inCov && !this.cv && nearThreat && nearThreat.d > 3.2 && nearThreat.d < 11.0 && !isCavalry(nearThreat.e)) {
+        // Smart Skirmisher Fall-Back: only disengage when not reloading (keeps reload animation smooth!)
+        if (role === 'skirmish' && this.reload <= 0 && !this.inCov && !this.cv && nearThreat && nearThreat.d > 3.2 && nearThreat.d < 11.0 && !isCavalry(nearThreat.e)) {
           const awayAng = Math.atan2(this.z - nearThreat.e.z, this.x - nearThreat.e.x);
           const faceAng = Math.atan2(nearThreat.e.z - this.z, nearThreat.e.x - this.x);
           const rx = this.x + Math.cos(awayAng) * 7.5;
@@ -668,8 +683,8 @@ export function initFormationsAndTactics(M, registry) {
           return this.seek(rx, rz, 2.35 * this.spd, faceAng);
         }
 
-        // Smart Officer & Standard Rally AI: drift toward nearby wavering soldiers to stabilize morale
-        if ((role === 'officer' || role === 'standard') && !nearThreat && M.ML) {
+        // Smart Officer & Standard Rally AI: drift toward nearby wavering soldiers to stabilize morale (never interrupt reload)
+        if ((role === 'officer' || role === 'standard') && this.reload <= 0 && !nearThreat && M.ML) {
           let wx = 0, wz = 0, wn = 0;
           for (const ally of M.ML(this.x, this.z, 18)) {
             if (ally !== this && ally.team === this.team && ally.active() && ally.morS === 'wavering') {
@@ -688,6 +703,11 @@ export function initFormationsAndTactics(M, registry) {
               return this.seek(tx, tz, 2.1 * this.spd, rAng);
             }
           }
+        }
+
+        // If actively reloading and no enemy is in immediate melee (< 3.8m), let vanilla AI drive the full reload animation smoothly!
+        if (this.reload > 0 && (!nearThreat || nearThreat.d > 3.8)) {
+          return origAi.call(this, dt);
         }
 
         if (isBayonetInfantry(this)) {
@@ -721,7 +741,7 @@ export function initFormationsAndTactics(M, registry) {
             this.napHedgeBrace = false;
           }
 
-          // 2-Rank Bayonet Wall Support (< 4.5m vs infantry)
+          // 2-Rank Bayonet Wall Support (< 4.5m vs infantry — keeps line cohesive without scattering into a blob)
           if (nearThreat && nearThreat.d < 4.5 && !isCavalry(nearThreat.e)) {
             const threat = nearThreat.e;
             const dThreat = nearThreat.d;
@@ -729,14 +749,14 @@ export function initFormationsAndTactics(M, registry) {
             const ctx = analyzeRankContext(M, this, threat);
             this._napSecondRank = !!ctx.frontAlly && ctx.frontEngaged;
 
-            if (this._napSecondRank && dThreat > this.reach() + 0.4 && ctx.frontAlly && !this.inCov) {
+            if (this._napSecondRank && dThreat > this.reach() + 0.35 && ctx.frontAlly && !this.inCov) {
               const sideSign = (this.id & 1) ? 1 : -1;
-              const gapX = ctx.frontAlly.x - Math.cos(angToThreat) * 0.95 - Math.sin(angToThreat) * sideSign * 0.62;
-              const gapZ = ctx.frontAlly.z - Math.sin(angToThreat) * 0.95 + Math.cos(angToThreat) * sideSign * 0.62;
+              const gapX = ctx.frontAlly.x - Math.cos(angToThreat) * 0.92 - Math.sin(angToThreat) * sideSign * 0.52;
+              const gapZ = ctx.frontAlly.z - Math.sin(angToThreat) * 0.92 + Math.cos(angToThreat) * sideSign * 0.52;
               this.kneel = false;
               this.target = threat;
               this.engaged = true;
-              return this.seek(gapX, gapZ, 2.5 * this.spd, angToThreat);
+              return this.seek(gapX, gapZ, 2.2 * this.spd, angToThreat);
             }
 
             if (dThreat <= this.reach() + 0.45) {
