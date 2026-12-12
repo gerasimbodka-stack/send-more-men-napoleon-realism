@@ -24,9 +24,12 @@ export function initBayonetFencing(M, registry) {
       const chargePose = M.Kb && M.Kb.charge;
       if (!chargePose || !this.mc || this.aimB > 0.25) return;
       if (this.state === 'idle' && this.reload <= 0) {
-        this.mc.a += 0.25 * (chargePose.a - this.mc.a);
-        this.mc.gx += 0.25 * (chargePose.gx - this.mc.gx);
-        this.mc.gy += 0.25 * (chargePose.gy - this.mc.gy);
+        const blend = this._napSecondRank ? 0.38 : 0.25;
+        this.mc.a += blend * (chargePose.a - this.mc.a);
+        this.mc.gx += blend * (chargePose.gx - this.mc.gx);
+        // Raise 2nd-rank bayonets slightly so they visually stab over Rank 1's shoulders
+        const targetGy = this._napSecondRank ? chargePose.gy - 0.18 : chargePose.gy;
+        this.mc.gy += blend * (targetGy - this.mc.gy);
         this.mc.two = 1;
       }
     };
@@ -93,14 +96,32 @@ export function initBayonetFencing(M, registry) {
 
       if (target && target.active && target.active()) {
         const d = dist2D(this.x, this.z, target.x, target.z);
+        // Anti-cavalry rising brace stab from square/hedge
+        if ((this.napSquareBrace || this.napHedgeBrace) && isCavalry(target) && M.Uc.bayo_brace_stab) {
+          return M.jn() < 0.68 ? 'bayo_brace_stab' : (M.Uc.bayo_overhead ? 'bayo_overhead' : 'bayo_thrust');
+        }
         // Inside bayonet guard -> snap fast musket-butt stroke to knock enemy back into bayonet reach
         if (d < 1.25 && !this._napSecondRank && M.Uc.bayo_butt && M.jn() < 0.45) {
           return 'bayo_butt';
         }
+        // Outnumbered in close quarters -> sweeping bayonet parry-push
+        if (!this._napSecondRank && M.Uc.bayo_sweep && M.ML) {
+          let foes = 0;
+          for (const e of M.ML(this.x, this.z, 2.5)) {
+            if (e.team !== this.team && e.active && e.active()) {
+              foes++;
+              if (foes >= 2) break;
+            }
+          }
+          if (foes >= 2 && M.jn() < 0.42) return 'bayo_sweep';
+        }
         if (typeof this.stamK === 'function' && this.stamK() < 0.28) {
           return M.jn() < 0.65 ? 'poke' : 'bayo_thrust';
         }
-        if ((this.napCharging || this.chg || this._napSecondRank) && d > 1.55 && M.jn() < 0.58) {
+        if ((this.napCharging || this.chg) && d > 1.35 && M.Uc.bayo_overhead && M.jn() < 0.3) {
+          return 'bayo_overhead';
+        }
+        if ((this.napCharging || this.chg || this._napSecondRank) && d > 1.55 && M.jn() < 0.55) {
           return 'lunge';
         }
         if (d >= 1.35 && M.jn() < 0.65) {

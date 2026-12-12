@@ -41,13 +41,52 @@ export function applyNapoleonicData(M) {
       sp: { lean: 0.38, crouch: 4, hipOff: 6, aS: 0.42, aE: -0.18, wA: -0.35 },
       fp: { lean: 0.3, crouch: 4, hipOff: 5, aS: 0.65, aE: -0.1, wA: -0.2 },
     };
+
+    // High-guard bayonet sweep (knocks aside flanking foes / pushes crowd back)
+    Uc.bayo_sweep = {
+      wind: 0.15,
+      act: 0.1,
+      rec: 0.18,
+      dmg: 14,
+      lunge: 9,
+      push: 1,
+      wp: { lean: -0.16, crouch: 2, hipOff: -6, head: 0.06, aS: 1.95, aE: -1.85, wA: -0.32 },
+      sp: { lean: 0.28, crouch: 3, hipOff: 7, aS: 0.32, aE: 0.12, wA: 0.28 },
+      fp: { lean: 0.2, crouch: 3, hipOff: 5, aS: 0.52, aE: 0.15, wA: 0.22 },
+    };
+
+    // Rising anti-cavalry brace stab (low kneeling guard snapping upward into riders)
+    Uc.bayo_brace_stab = {
+      wind: 0.14,
+      act: 0.09,
+      rec: 0.19,
+      dmg: 22,
+      lunge: 11,
+      push: 1,
+      wp: { lean: -0.18, crouch: 5, hipOff: -6, head: -0.12, aS: 2.35, aE: -2.2, wA: -0.22 },
+      sp: { lean: 0.3, crouch: 4, hipOff: 9, aS: -0.38, aE: 0.04, wA: -0.18 },
+      fp: { lean: 0.24, crouch: 4, hipOff: 7, aS: -0.24, aE: 0.08, wA: -0.12 },
+    };
+
+    // Overhead plunging bayonet strike (crushing downward lunge in melee & charges)
+    Uc.bayo_overhead = {
+      wind: 0.21,
+      act: 0.1,
+      rec: 0.22,
+      dmg: 19,
+      lunge: 13,
+      push: 1,
+      wp: { lean: -0.28, crouch: 1, hipOff: -4, head: -0.1, aS: -1.75, aE: -1.15, wA: 0.24 },
+      sp: { lean: 0.42, crouch: 5, hipOff: 8, aS: 0.34, aE: -0.1, wA: -0.14 },
+      fp: { lean: 0.34, crouch: 5, hipOff: 6, aS: 0.56, aE: -0.04, wA: -0.08 },
+    };
   }
 
   // 2. Overhaul Bayonet & Napoleonic Melee Weapons
   if (Pt) {
     Pt.bayonet = {
-      attacks: ['bayo_thrust', 'lunge', 'poke'],
-      w: [0.5, 0.3, 0.2],
+      attacks: ['bayo_thrust', 'lunge', 'poke', 'bayo_sweep', 'bayo_overhead'],
+      w: [0.34, 0.22, 0.16, 0.14, 0.14],
       reach: 2.35,
       cut: 0.08,
       parry: 0.32,

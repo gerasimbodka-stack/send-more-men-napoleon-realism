@@ -658,6 +658,38 @@ export function initFormationsAndTactics(M, registry) {
           this.kneel = false;
         }
 
+        // Smart Skirmisher Fall-Back: light infantry (voltigeur/rifle/jaeger) pulls back when heavy foes close in (<11m)
+        if (role === 'skirmish' && !this.inCov && !this.cv && nearThreat && nearThreat.d > 3.2 && nearThreat.d < 11.0 && !isCavalry(nearThreat.e)) {
+          const awayAng = Math.atan2(this.z - nearThreat.e.z, this.x - nearThreat.e.x);
+          const faceAng = Math.atan2(nearThreat.e.z - this.z, nearThreat.e.x - this.x);
+          const rx = this.x + Math.cos(awayAng) * 7.5;
+          const rz = this.z + Math.sin(awayAng) * 7.5;
+          this.kneel = false;
+          return this.seek(rx, rz, 2.35 * this.spd, faceAng);
+        }
+
+        // Smart Officer & Standard Rally AI: drift toward nearby wavering soldiers to stabilize morale
+        if ((role === 'officer' || role === 'standard') && !nearThreat && M.ML) {
+          let wx = 0, wz = 0, wn = 0;
+          for (const ally of M.ML(this.x, this.z, 18)) {
+            if (ally !== this && ally.team === this.team && ally.active() && ally.morS === 'wavering') {
+              wx += ally.x;
+              wz += ally.z;
+              wn++;
+              if (wn >= 5) break;
+            }
+          }
+          if (wn >= 2) {
+            const tx = wx / wn;
+            const tz = wz / wn;
+            if (dist2D(this.x, this.z, tx, tz) > 3.5) {
+              shoutOnce(M, this, (M.ub && M.ub[this.team] && M.ub[this.team].D) || null, 'hold', 8);
+              const rAng = Math.atan2(tz - this.z, tx - this.x);
+              return this.seek(tx, tz, 2.1 * this.spd, rAng);
+            }
+          }
+        }
+
         if (isBayonetInfantry(this)) {
           // Pause reload while actively defending in melee (< 3.4m)
           if (nearThreat && nearThreat.d < 3.4 && this.reload > 0) {
