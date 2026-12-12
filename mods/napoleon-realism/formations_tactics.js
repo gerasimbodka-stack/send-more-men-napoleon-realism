@@ -605,22 +605,7 @@ export function initFormationsAndTactics(M, registry) {
         }
 
         const role = getUnitRole(this);
-        if (role === 'artillery') {
-          const res = origAi.call(this, dt);
-          // Prevent cannons from constantly rolling forward into enemies once inside firing range
-          if (this.gun && res && (res[0] !== 0 || res[1] !== 0)) {
-            const foe = findNearestThreat(M, this, 150);
-            if (foe && foe.d < 135) {
-              const dot = res[0] * (foe.e.x - this.x) + res[1] * (foe.e.z - this.z);
-              if (dot > 0) {
-                res[0] = 0;
-                res[1] = 0;
-              }
-            }
-          }
-          return res;
-        }
-        if (role.startsWith('cav_')) {
+        if (role === 'artillery' || role.startsWith('cav_')) {
           return origAi.call(this, dt);
         }
 
