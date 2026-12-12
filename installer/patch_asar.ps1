@@ -89,7 +89,7 @@ if (-not (Test-Path $bakPath)) {
   Write-Host "Creating original backup: app.asar.bak..."
   Copy-Item -Path $asarPath -Destination $bakPath -Force
 } elseif (-not $isCurrentPatched) {
-  Write-Host "Detected fresh/updated vanilla app.asar — refreshing app.asar.bak..." -ForegroundColor Yellow
+  Write-Host "Detected fresh/updated vanilla app.asar - refreshing app.asar.bak..." -ForegroundColor Yellow
   Copy-Item -Path $asarPath -Destination $bakPath -Force
 } else {
   Write-Host "Using existing original backup: app.asar.bak"
