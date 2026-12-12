@@ -2,7 +2,7 @@
 
 **A deep AI, bayonet fencing, formations, and black-powder realism overhaul for the Napoleonic Era in *SEND MORE MEN* (`La Grande Armée`, `The British 1815`, `The Prussian Army 1813`).**
 
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854609628) • [Download v1.2](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/tag/v1.2)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854609628) • [Download Latest (v1.2.4)](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest)
 
 ![French Line & Artillery Volley vs Charging Zulus](assets/hero_v12.jpg)
 
@@ -30,9 +30,9 @@
 ## 1-Click Install (Windows / Steam)
 
 1. Close **SEND MORE MEN**.
-2. Go to [Releases v1.2](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/tag/v1.2) and choose either:
-   * **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (downloads & installs `v1.2` automatically).
-   * **Manual ZIP:** Download **`smm-napoleon-realism-v1.2.zip`**, extract, and run **`install_mod.bat`**.
+2. Go to [Latest Release](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest) and choose either:
+* **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (downloads & installs `v1.2` automatically).
+* **Manual ZIP:** Download **`Source code (zip)`**, extract, and run **`install_mod.bat`**.
 3. Launch **SEND MORE MEN** via Steam!
 
 Both methods auto-detect your Steam folder and keep an untouched `app.asar.bak` backup. Run `uninstall_mod.bat` anytime to restore vanilla.
@@ -42,25 +42,3 @@ Both methods auto-detect your Steam folder and keep an untouched `app.asar.bak` 
 ## Screenshots
 
 | | |
-|---|---|
-| ![Line & Square vs Cavalry](assets/shot1.jpg) | ![Volley Fire](assets/shot5.jpg) |
-| ![Cavalry Clash](assets/shot3.jpg) | ![Powder Smoke](assets/shot2.jpg) |
-| ![Hougoumont Wall Defense](assets/shot6.jpg) | ![Bayonet Melee at the Gate](assets/shot7.jpg) |
-
-
-
----
-
-## Support Development
-
-All mods are completely free. If you enjoy the overhaul and want to leave a tip, you can support the project via Boosty:
-
-[![Support the Mod on Boosty](assets/boosty_banner.png)](https://boosty.to/altart/donate)
-
-<p align="center">
-  <a href="https://boosty.to/altart/donate" target="_blank">
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=https://boosty.to/altart/donate&color=D4AF37&bgcolor=0D1117" alt="Boosty QR Code" />
-  </a>
-  <br />
-  <sub>Scan with your phone camera or click the banner above</sub>
-</p>
