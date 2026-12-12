@@ -55,7 +55,7 @@ Both methods auto-detect your Steam folder and keep an untouched `app.asar.bak` 
 
 All mods are completely free. If you enjoy the overhaul and want to leave a tip, you can support the project via Boosty:
 
-[![Support the Mod on Boosty](assets/boosty_banner.jpg)](https://boosty.to/altart/donate)
+[![Support the Mod on Boosty](assets/boosty_banner.png)](https://boosty.to/altart/donate)
 
 <p align="center">
   <a href="https://boosty.to/altart/donate" target="_blank">
