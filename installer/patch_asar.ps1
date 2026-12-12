@@ -142,10 +142,16 @@ function Patch-IndexHtml {
   param([string]$Text)
   $jitTarget = "}finally{ga(),wLe.on&&("
   $jitRepl = "}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),wLe.on&&("
+  $latest = $Text.Contains('window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};')
+  if ($latest) {
+    $jitTarget = '}finally{ga(),mke.on&&('
+    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),mke.on&&('
+  }
   if (-not $Text.Contains($jitTarget)) { throw "Could not locate jit finally block in app/index.html" }
   $Text = $Text.Replace($jitTarget, $jitRepl)
 
   $endTarget = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};"
+  if ($latest) { $endTarget = 'window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};' }
   if (-not $Text.Contains($endTarget)) { throw "Could not locate window.__dbg.knobs in app/index.html" }
   $bridge = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};" +
     "window.__smmMod={" +
@@ -171,6 +177,27 @@ function Patch-IndexHtml {
     "get Fn(){return Fn},get Wn(){return Wn},get mc(){return mc}" +
     "};" +
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
+  if ($latest) {
+    $bridge = $endTarget + 'window.__smmMod={' +
+      'get Bb(){return Pb},get wt(){return wt},get Pt(){return Pt},get Gt(){return Gt},get Jt(){return Jt},' +
+      'get ub(){return Nb},get Sb(){return Ib},get bX(){return GX},get qX(){return s$},get She(){return xhe},' +
+      'get Uc(){return yc},get Kb(){return Zb},get Ba(){return Ba},get Mbe(){return dLe},get wbe(){return mLe},' +
+      'get ybe(){return NLe},get Gbe(){return HLe},get QRe(){return gSe},get M3(){return F3},get D3(){return W3},' +
+      'get ML(){return kL},get BL(){return PL},get sx(){return Rx},get tx(){return Ex},get eS(){return nS},' +
+      'get rS(){return ES},get MO(){return LO},get tS(){return aS},get sS(){return lS},get sL(){return EL},' +
+      'get SL(){return IL},get jn(){return jn},get Jn(){return Jn},get Ra(){return Ra},get qn(){return qn},' +
+      'get md(){return Hd},get Hb(){return Lb},get rk(){return rk},get dk(){return uk},get sv(){return Rv},' +
+      'get wv(){return wv},get yv(){return Yv},get Bv(){return Bv},get yC(){return VC},get wC(){return wC},' +
+      'get fU(){return UU},get A_(){return d_},get CX(){return vX},get r_(){return O_},get xhe(){return rde},' +
+      'get Fhe(){return Ede},get lee(){return fee},get yhe(){return ede},get phe(){return Fhe},get Vhe(){return dde},' +
+      'get Dx(){return xx},get Sx(){return Hx},get Jx(){return AP},get px(){return px},get I(){return I},' +
+      'get uhe(){return Phe},get vhe(){return hde},get Whe(){return cde},get zU(){return zU},get xC(){return xC},' +
+      'get aU(){return aU},get oU(){return oU},get YC(){return XC},get KC(){return $C},get jC(){return jC},' +
+      'get VC(){return VC},get Ibe(){return rLe},get Np(){return gp},get mp(){return Hp},get SQ(){return MQ},' +
+      'get uQ(){return DQ},get ka(){return ka},get Ed(){return dd},get cd(){return Td},get Fn(){return Fn},' +
+      'get Wn(){return Wn},get mc(){return mc}};' +
+      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
+  }
   $Text = $Text.Replace($endTarget, $bridge)
 
   # Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
