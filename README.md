@@ -2,7 +2,7 @@
 
 **A deep AI, bayonet fencing, formations, and black-powder realism overhaul for the Napoleonic Era in *SEND MORE MEN* (`La Grande Armée`, `The British 1815`, `The Prussian Army 1813`).**
 
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854609628) • [Download Latest (v1.2.4)](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854609628) • [Download latest release](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest)
 
 ![French Line & Artillery Volley vs Charging Zulus](assets/hero_v12.jpg)
 
@@ -31,7 +31,7 @@
 
 1. Close **SEND MORE MEN**.
 2. Go to [Latest Release](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest) and choose either:
-* **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (downloads & installs `v1.2` automatically).
+* **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (automatically downloads and installs the latest published release).
 * **Manual ZIP:** Download **`Source code (zip)`**, extract, and run **`install_mod.bat`**.
 3. Launch **SEND MORE MEN** via Steam!
 

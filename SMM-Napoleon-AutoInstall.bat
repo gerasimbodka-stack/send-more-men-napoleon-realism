@@ -1,33 +1,30 @@
 @echo off
-title Napoleonic Realism Overhaul v1.2.4 — Auto-Installer
-color 0E
-echo.
-echo  =========================================================
-echo   Napoleonic Realism ^& Bayonet Overhaul v1.2.4
-echo   1-Click Auto-Installer for SEND MORE MEN
-echo  =========================================================
-echo.
-echo  Downloading latest release from GitHub...
+setlocal
+title Napoleonic Realism - Auto-Installer
+echo Downloading latest release from GitHub...
 set "PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-if not exist "%PS%" set "PS=powershell"
+if not exist "%PS%" set "PS=powershell.exe"
+set "SMM_INSTALL_RESULT=0"
 "%PS%" -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
-  "$tmp=Join-Path $env:TEMP 'smm_nap_v121';" ^
-  "if(Test-Path $tmp){Remove-Item $tmp -Recurse -Force};" ^
+  "$tmp=Join-Path ([IO.Path]::GetTempPath()) ('smm_nap_'+[guid]::NewGuid().ToString('N'));" ^
   "New-Item -ItemType Directory -Path $tmp | Out-Null;" ^
-  "$zip=Join-Path $tmp 'mod.zip';" ^
-  "$url='https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/archive/refs/tags/v1.2.4.zip';" ^
-  "Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing;" ^
-  "Expand-Archive -Path $zip -DestinationPath $tmp -Force;" ^
-  "$root=(Get-ChildItem -Path $tmp -Directory | Select-Object -First 1).FullName;" ^
-  "Write-Host '[OK] Downloaded and extracted.' -ForegroundColor Green;" ^
-  "& (Join-Path $root 'installer\patch_asar.ps1');" ^
-  "Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue"
-
-if %ERRORLEVEL% NEQ 0 (
+  "try {" ^
+  "  $zip=Join-Path $tmp 'mod.zip';" ^
+  "  $release=Invoke-RestMethod -Uri 'https://api.github.com/repos/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest' -UseBasicParsing;" ^
+  "  Invoke-WebRequest -Uri $release.zipball_url -OutFile $zip -UseBasicParsing;" ^
+  "  Expand-Archive -LiteralPath $zip -DestinationPath $tmp;" ^
+  "  $root=(Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1).FullName;" ^
+  "  Write-Host ('[OK] Downloaded and extracted '+$release.tag_name) -ForegroundColor Green;" ^
+  "  & (Join-Path $root 'installer\patch_asar.ps1');" ^
+  "  if ($LASTEXITCODE) { exit $LASTEXITCODE }" ^
+  "} finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }"
+set "SMM_INSTALL_RESULT=%ERRORLEVEL%"
+if not "%SMM_INSTALL_RESULT%"=="0" (
   echo.
-  echo  [ERROR] Installation failed. Make sure SEND MORE MEN is closed and try again.
-  echo  Or download manually: https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases
+  echo [ERROR] Installation failed. See the error above.
+  echo Releases: https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases
 )
 echo.
 pause
+exit /b %SMM_INSTALL_RESULT%
