@@ -6,7 +6,7 @@
 [h1]Napoleonic Realism & Bayonet Overhaul — первый глубокий ИИ-мод эпохи пороха[/h1]
 
 [b]Масштабная переработка наполеоновской эпохи для SEND MORE MEN[/b] (*La Grande Armée*, *The British 1815*, *The Prussian Army 1813*).
-Так как Steam Workshop этой игры принимает только JSON-шаблоны армий и карт, этот мод ставится через лёгкий 1-кликовый установщик (~30 КБ) без изменения оригинальных файлов без бэкапа.
+Так как Steam Workshop этой игры принимает только JSON-шаблоны армий и карт, этот мод ставится через лёгкий 1-кликовый установщик с автоматической резервной копией.
 
 [h2]Что меняет мод (не просто цифры, а новые механики)[/h2]
 [list]
@@ -18,12 +18,11 @@
 [*][b]Совместимость:[/b] работает вместе с ИИ-генералом, укрытиями за стенами и прямым управлением бойцом. В бою на [b]F9[/b] / [b]Alt+N[/b] открывается тактическая панель.
 [/list]
 
-[h2]Установка за 10 секунд[/h2]
+[h2]Установка в один клик[/h2]
 [olist]
 [*]Закрой игру.
-[*]Скачай архив с GitHub Releases: [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases]Скачать Napoleonic Realism Overhaul[/url]
-[*]Распакуй в любую папку и запусти [b]install_mod.bat[/b] (скрипт сам найдёт игру, сохранит бэкап [i]app.asar.bak[/i] и установит мод).
-[*]Запускай игру из Steam! Для удаления или игры в онлайн-мультиплеер просто запусти [b]uninstall_mod.bat[/b].
+[*]Скачай [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest/download/SMM-Napoleon-AutoInstall.bat]SMM-Napoleon-AutoInstall.bat[/url] и запусти двойным кликом.
+[*]Запусти игру через Steam. Для удаления скачай [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest]Source code (zip)[/url], распакуй и запусти [b]uninstall_mod.bat[/b].
 [/olist]
 
 ---
@@ -32,7 +31,7 @@
 [h1]Napoleonic Realism & Bayonet Overhaul — Tactical AI, Bayonet Fencing & Black Powder[/h1]
 
 A deep mechanical overhaul for the Napoleonic Era in [b]SEND MORE MEN[/b] (*La Grande Armée*, *The British 1815*, *The Prussian Army 1813*).
-Because the in-game Steam Workshop only supports JSON army/map items, this overhaul ships as a lightweight 1-click installer (~30 KB) with automatic vanilla backup.
+Because the in-game Steam Workshop only supports JSON army/map items, this overhaul ships as a lightweight 1-click installer with automatic vanilla backup.
 
 [h2]Features[/h2]
 [list]
@@ -46,7 +45,6 @@ Because the in-game Steam Workshop only supports JSON army/map items, this overh
 [h2]1-Click Install[/h2]
 [olist]
 [*]Close [b]SEND MORE MEN[/b].
-[*]Download from GitHub Releases: [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases]Download Napoleonic Realism Overhaul[/url]
-[*]Extract and run [b]install_mod.bat[/b] (auto-detects Steam folder and backs up [i]app.asar.bak[/i]).
-[*]Launch via Steam! Run [b]uninstall_mod.bat[/b] anytime to restore vanilla.
+[*]Download [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest/download/SMM-Napoleon-AutoInstall.bat]SMM-Napoleon-AutoInstall.bat[/url] and double-click it.
+[*]Launch through Steam. To uninstall, extract [url=https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest]Source code (zip)[/url] and run [b]uninstall_mod.bat[/b].
 [/olist]
