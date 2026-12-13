@@ -13,7 +13,7 @@ set "SMM_INSTALL_RESULT=0"
   "  $zip=Join-Path $tmp 'mod.zip';" ^
   "  $release=Invoke-RestMethod -Uri 'https://api.github.com/repos/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest' -UseBasicParsing;" ^
   "  Invoke-WebRequest -Uri $release.zipball_url -OutFile $zip -UseBasicParsing;" ^
-  "  Expand-Archive -LiteralPath $zip -DestinationPath $tmp;" ^
+  "  Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip,$tmp);" ^
   "  $root=(Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1).FullName;" ^
   "  Write-Host ('[OK] Downloaded and extracted '+$release.tag_name) -ForegroundColor Green;" ^
   "  & (Join-Path $root 'installer\patch_asar.ps1');" ^
