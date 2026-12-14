@@ -168,6 +168,12 @@ function Patch-IndexHtml {
     $jitTarget = '}finally{Ha(),yCe.on&&('
     $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);Ha(),yCe.on&&('
   }
+  $v1114End = 'window.__dbg.knobs={grade:Uu,lod:PLe,grass:e=>eke=e,fit:I5};'
+  $v1114 = $Text.Contains($v1114End)
+  if ($v1114) {
+    $jitTarget = '}finally{Ha(),wCe.on&&('
+    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);Ha(),wCe.on&&('
+  }
   if ($Text.IndexOf($jitTarget, [StringComparison]::Ordinal) -lt 0 -or
       $Text.IndexOf($jitTarget, [StringComparison]::Ordinal) -ne $Text.LastIndexOf($jitTarget, [StringComparison]::Ordinal)) {
     throw 'Unsupported SEND MORE MEN build: expected one simulation hook in app/index.html. Check GitHub for a compatibility update.'
@@ -178,6 +184,7 @@ function Patch-IndexHtml {
   if ($latest) { $endTarget = 'window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};' }
   if ($current) { $endTarget = $currentEnd }
   if ($v1113) { $endTarget = $v1113End }
+  if ($v1114) { $endTarget = $v1114End }
   if (-not $Text.Contains($endTarget)) { throw "Could not locate window.__dbg.knobs in app/index.html" }
   $bridge = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};" +
     "window.__smmMod={" +
@@ -262,6 +269,27 @@ function Patch-IndexHtml {
       'get uhe(){return lde},get vhe(){return Fde},get Whe(){return Gde},get zU(){return lB},get xC(){return ZC},' +
       'get aU(){return uU},get oU(){return SU},get YC(){return lU},get KC(){return EU},get jC(){return nU},' +
       'get VC(){return eU},get Ibe(){return pke},get Np(){return Cp},get mp(){return Up},get SQ(){return KQ},' +
+      'get uQ(){return jQ},get ka(){return Ca},get Ed(){return Sd},get cd(){return Od},get Fn(){return Wn},' +
+      'get Wn(){return vn},get mc(){return Mc}};' +
+      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
+  }
+  if ($v1114) {
+    $bridge = $endTarget + 'window.__smmMod={' +
+      'get Bb(){return Kb},get wt(){return xt},get Pt(){return Gt},get Gt(){return Ft},get Jt(){return Zt},' +
+      'get ub(){return bb},get Sb(){return Db},get bX(){return A$},get qX(){return g$},get She(){return lde},' +
+      'get Uc(){return Gc},get Kb(){return sL},get Ba(){return ya},get Mbe(){return Mke},get wbe(){return wke},' +
+      'get ybe(){return yke},get Gbe(){return Gke},get QRe(){return fSe},get M3(){return o5},get D3(){return s5},' +
+      'get ML(){return VL},get BL(){return QL},get sx(){return Ux},get tx(){return Dx},get eS(){return Eu},' +
+      'get rS(){return Su},get MO(){return xO},get tS(){return cu},get sS(){return uu},get sL(){return mL},' +
+      'get SL(){return UL},get jn(){return zn},get Jn(){return Zn},get Ra(){return ua},get qn(){return Xn},' +
+      'get md(){return Ld},get Hb(){return xb},get rk(){return pk},get dk(){return Lk},get sv(){return Bv},' +
+      'get wv(){return _v},get yv(){return rV},get Bv(){return Xv},get yC(){return eU},get wC(){return JC},' +
+      'get fU(){return QU},get A_(){return C_},get CX(){return o$},get r_(){return x_},get xhe(){return yde},' +
+      'get Fhe(){return Gde},get lee(){return Jee},get yhe(){return Dde},get phe(){return hde},get Vhe(){return vde},' +
+      'get Dx(){return _x},get Sx(){return Vx},get Jx(){return pP},get px(){return xx},get I(){return I},' +
+      'get uhe(){return Ede},get vhe(){return Wde},get Whe(){return Fde},get zU(){return lB},get xC(){return ZC},' +
+      'get aU(){return uU},get oU(){return SU},get YC(){return lU},get KC(){return EU},get jC(){return nU},' +
+      'get VC(){return eU},get Ibe(){return Ike},get Np(){return Cp},get mp(){return Up},get SQ(){return KQ},' +
       'get uQ(){return jQ},get ka(){return Ca},get Ed(){return Sd},get cd(){return Od},get Fn(){return Wn},' +
       'get Wn(){return vn},get mc(){return Mc}};' +
       "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
