@@ -31,7 +31,7 @@
 
 1. Close **SEND MORE MEN**.
 2. Go to [Latest Release](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest) and choose either:
-* **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (automatically downloads and installs the latest published release).
+* **Easiest:** Download and run **`SMM-Napoleon-AutoInstall.bat`** (automatically downloads and installs the latest published release). · [**Uninstall**](https://github.com/gerasimbodka-stack/send-more-men-napoleon-realism/releases/latest/download/SMM-Uninstall.bat)
 * **Manual ZIP:** Download **`Source code (zip)`**, extract, and run **`install_mod.bat`**.
 3. Launch **SEND MORE MEN** via Steam!
 
