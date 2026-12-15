@@ -147,160 +147,86 @@ function Patch-MainJs {
   return $Text
 }
 
+function Find-NearSym {
+  param([string]$Text, [string]$Anchor, [int]$Pre, [int]$Post, [string]$Pattern, [string]$Label)
+  $pos = 0
+  while ($true) {
+    $idx = $Text.IndexOf($Anchor, $pos)
+    if ($idx -lt 0) { break }
+    $s = [Math]::Max(0, $idx - $Pre)
+    $l = [Math]::Min($Pre + $Anchor.Length + $Post, $Text.Length - $s)
+    $m = [regex]::Match($Text.Substring($s, $l), $Pattern)
+    if ($m.Success) { return $m }
+    $pos = $idx + $Anchor.Length
+  }
+  throw "The game was updated and this mod version does not fit it yet ($Label). Nothing was changed. Check GitHub for a mod update."
+}
+
+# The game renames its internals in every update, so each name is found by the shape of the code around it.
+# Every pattern must match exactly once and captures the current name of the symbol.
+$script:SymbolShapes = [ordered]@{
+    'Pt' = '\[\.\.\.Je\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.mel\|\|(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.melee\]\|\|(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.fists\)'
+    'Gt' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\|\|(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ranged\&\&(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ranged\]\)\],(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=>\{'
+    'Jt' = ',(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\];(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])Object(?![A-Za-z0-9_$])\.as'
+    'Uc' = ',(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)=>\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\];(?<![A-Za-z0-9_$])if(?![A-Za-z0-9_$])\(!(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$]);(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
+    'jn' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]);(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\('
+    'Jn' = '\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\),(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])=\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\+(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)\*\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\-(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)'
+    'wbe' = '\|\|0\)\+(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.supp\),(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.mor,"(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])"\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
+    'M3' = '>4\&\&(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)<\.05\&\&(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])this(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])this(?![A-Za-z0-9_$]),"(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
+    'ML' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])of(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.x,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.z,3,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.team'
+    'MO' = '5,0\)\}(?<![A-Za-z0-9_$])function(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\('
+    'sL' = '1\.5\};(?<![A-Za-z0-9_$])function(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.x\-(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.'
+    'yhe' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\&\&!(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.msl\&\&(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\.length\);(?<![A-Za-z0-9_$])for(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
+    'tS' = '(?<![A-Za-z0-9_$])plasma(?![A-Za-z0-9_$])>1,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.D\):(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\[0\],(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\[1\],(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\[2\],(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)'
+    'Ibe' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.open\|\|!(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\.q\]\&\&"(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])"!==(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.q\)'
+    'lee' = '\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)\{(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\},(?<![A-Za-z0-9_$])get(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])music(?![A-Za-z0-9_$])\(\)\{(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$])'
+    'Kb' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.state,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\?(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\.charge:(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\?(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ready:(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
+    'Hb' = '\?1:3\}(?<![A-Za-z0-9_$])function(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ '
+    'tx' = ',40\]\);(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.length\-1\];(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\&\&\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.'
+}
+
+function Find-Symbol {
+  param([string]$Text, [string]$Key)
+  $ms = [regex]::Matches($Text, $script:SymbolShapes[$Key])
+  if ($ms.Count -ne 1) {
+    throw "The game was updated and this mod version does not fit it yet (symbol $Key, found $($ms.Count) matches). Nothing was changed. Check GitHub for a mod update."
+  }
+  return $ms[0].Groups[1].Value
+}
+
 function Patch-IndexHtml {
   param([string]$Text)
-  $jitTarget = "}finally{ga(),wLe.on&&("
-  $jitRepl = "}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),wLe.on&&("
-  $latest = $Text.Contains('window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};')
-  if ($latest) {
-    $jitTarget = '}finally{ga(),mke.on&&('
-    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);ga(),mke.on&&('
-  }
-  $currentEnd = 'window.__dbg.knobs={grade:US,lod:TLe,grass:e=>CLe=e,fit:I5};'
-  $current = $Text.Contains($currentEnd)
-  if ($current) {
-    $jitTarget = '}finally{Ha(),hCe.on&&('
-    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);Ha(),hCe.on&&('
-  }
-  $v1113End = 'window.__dbg.knobs={grade:Uu,lod:xLe,grass:e=>_Le=e,fit:I5};'
-  $v1113 = $Text.Contains($v1113End)
-  if ($v1113) {
-    $jitTarget = '}finally{Ha(),yCe.on&&('
-    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);Ha(),yCe.on&&('
-  }
-  $v1114End = 'window.__dbg.knobs={grade:Uu,lod:PLe,grass:e=>eke=e,fit:I5};'
-  $v1114 = $Text.Contains($v1114End)
-  if ($v1114) {
-    $jitTarget = '}finally{Ha(),wCe.on&&('
-    $jitRepl = '}finally{window.__smmOnStep&&window.__smmOnStep(e);Ha(),wCe.on&&('
-  }
-  if ($Text.IndexOf($jitTarget, [StringComparison]::Ordinal) -lt 0 -or
-      $Text.IndexOf($jitTarget, [StringComparison]::Ordinal) -ne $Text.LastIndexOf($jitTarget, [StringComparison]::Ordinal)) {
-    throw 'Unsupported SEND MORE MEN build: expected one simulation hook in app/index.html. Check GitHub for a compatibility update.'
-  }
-  $Text = $Text.Replace($jitTarget, $jitRepl)
+  # 1. simulation step hook
+  $mJit = Find-NearSym $Text '.on&&(' 35 10 '(\}finally\{)([A-Za-z0-9_$]+\(\),[A-Za-z0-9_$]+\.on&&\()' 'simulation step'
+  $Text = $Text.Replace($mJit.Value, $mJit.Groups[1].Value + 'window.__smmOnStep&&window.__smmOnStep(e);' + $mJit.Groups[2].Value)
 
-  $endTarget = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};"
-  if ($latest) { $endTarget = 'window.__dbg.knobs={grade:HS,lod:gbe,grass:e=>vbe=e,fit:e5};' }
-  if ($current) { $endTarget = $currentEnd }
-  if ($v1113) { $endTarget = $v1113End }
-  if ($v1114) { $endTarget = $v1114End }
-  if (-not $Text.Contains($endTarget)) { throw "Could not locate window.__dbg.knobs in app/index.html" }
-  $bridge = "window.__dbg.knobs={grade:mS,lod:PDe,grass:e=>ebe=e,fit:v3};" +
-    "window.__smmMod={" +
-    "get Bb(){return Bb},get wt(){return wt},get Pt(){return Pt},get Gt(){return Gt},get Jt(){return Jt}," +
-    "get ub(){return ub},get Sb(){return Sb},get bX(){return bX},get qX(){return qX},get She(){return She}," +
-    "get Uc(){return Uc},get Kb(){return Kb},get Ba(){return Ba},get Mbe(){return Mbe}," +
-    "get wbe(){return wbe},get ybe(){return ybe},get Gbe(){return Gbe},get QRe(){return QRe}," +
-    "get M3(){return M3},get D3(){return D3},get ML(){return ML},get BL(){return BL}," +
-    "get sx(){return sx},get tx(){return tx},get eS(){return eS},get rS(){return rS},get MO(){return MO}," +
-    "get tS(){return tS},get sS(){return sS},get sL(){return sL},get SL(){return SL}," +
-    "get jn(){return jn},get Jn(){return Jn},get Ra(){return Ra},get qn(){return qn}," +
-    "get md(){return md},get Hb(){return Hb},get rk(){return rk},get dk(){return dk}," +
-    "get sv(){return sv},get wv(){return wv},get yv(){return yv},get Bv(){return Bv}," +
-    "get yC(){return yC},get wC(){return wC},get fU(){return fU},get A_(){return A_}," +
-    "get CX(){return CX},get r_(){return r_},get xhe(){return xhe},get Fhe(){return Fhe}," +
-    "get lee(){return lee},get yhe(){return yhe},get phe(){return phe},get Vhe(){return Vhe}," +
-    "get Dx(){return Dx},get Sx(){return Sx},get Jx(){return Jx},get px(){return px}," +
-    "get I(){return I},get uhe(){return uhe},get vhe(){return vhe},get Whe(){return Whe}," +
-    "get zU(){return zU},get xC(){return xC},get aU(){return aU},get oU(){return oU}," +
-    "get YC(){return YC},get KC(){return KC},get jC(){return jC},get VC(){return VC}," +
-    "get Ibe(){return Ibe},get Np(){return Np},get mp(){return mp},get SQ(){return SQ}," +
-    "get uQ(){return uQ},get ka(){return ka},get Ed(){return Ed},get cd(){return cd}," +
-    "get Fn(){return Fn},get Wn(){return Wn},get mc(){return mc}" +
-    "};" +
+  # 2. window.__dbg.knobs anchor and the window.__smmMod bridge
+  $mKnobs = Find-NearSym $Text 'window.__dbg.knobs={grade:' 0 80 '(window\.__dbg\.knobs=\{grade:[^}]+\};)' 'debug knobs'
+  $endTarget = $mKnobs.Groups[1].Value
+
+  $sym = [ordered]@{}
+  $sym['Bb']  = (Find-NearSym $Text '=function(){const e=this.hFall' 60 30 'const [A-Za-z0-9_$]+=([A-Za-z0-9_$]+)\.prototype\.draw;\1\.prototype\.draw=function\(\)\{const e=this\.hFall' 'unit class').Groups[1].Value
+  $sym['wt']  = (Find-NearSym $Text 'get armies(){return ' 0 25 'get armies\(\)\{return ([A-Za-z0-9_$]+)\}' 'armies').Groups[1].Value
+  $sym['Sb']  = (Find-NearSym $Text 'get units(){return ' 0 25 'get units\(\)\{return ([A-Za-z0-9_$]+)\}' 'units').Groups[1].Value
+  $sym['ub']  = (Find-NearSym $Text 'get army(){return ' 0 25 'get army\(\)\{return ([A-Za-z0-9_$]+)\}' 'sides').Groups[1].Value
+  $sym['bX']  = (Find-NearSym $Text 'get battle(){return ' 0 25 'get battle\(\)\{return ([A-Za-z0-9_$]+)\}' 'battle state').Groups[1].Value
+  $sym['She'] = (Find-NearSym $Text '={side:-1,sides:[]' 25 10 'const ([A-Za-z0-9_$]+)=\{side:-1,sides:\[\]' 'command state').Groups[1].Value
+  $sym['md']  = (Find-NearSym $Text 'e.y=Math.max(e.y,' 0 30 'e\.y=Math\.max\(e\.y,([A-Za-z0-9_$]+)\(e\.x,e\.z\)\)' 'terrain height').Groups[1].Value
+  $mEd = Find-NearSym $Text '=112,' 20 20 '([A-Za-z0-9_$]+)=112,([A-Za-z0-9_$]+)=70;' 'map bounds'
+  $sym['Ed'] = $mEd.Groups[1].Value
+  $sym['cd'] = $mEd.Groups[2].Value
+  foreach ($k in $script:SymbolShapes.Keys) { $sym[$k] = Find-Symbol $Text $k }
+
+  $getters = ($sym.Keys | ForEach-Object { "get $_(){return $($sym[$_])}" }) -join ','
+  $bridge = $endTarget + "window.__smmMod={" + $getters + "};" +
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  if ($latest) {
-    $bridge = $endTarget + 'window.__smmMod={' +
-      'get Bb(){return Pb},get wt(){return wt},get Pt(){return Pt},get Gt(){return Gt},get Jt(){return Jt},' +
-      'get ub(){return Nb},get Sb(){return Ib},get bX(){return GX},get qX(){return s$},get She(){return xhe},' +
-      'get Uc(){return yc},get Kb(){return Zb},get Ba(){return Ba},get Mbe(){return dLe},get wbe(){return mLe},' +
-      'get ybe(){return NLe},get Gbe(){return HLe},get QRe(){return gSe},get M3(){return F3},get D3(){return W3},' +
-      'get ML(){return kL},get BL(){return PL},get sx(){return Rx},get tx(){return Ex},get eS(){return nS},' +
-      'get rS(){return ES},get MO(){return LO},get tS(){return aS},get sS(){return lS},get sL(){return EL},' +
-      'get SL(){return IL},get jn(){return jn},get Jn(){return Jn},get Ra(){return Ra},get qn(){return qn},' +
-      'get md(){return Hd},get Hb(){return Lb},get rk(){return rk},get dk(){return uk},get sv(){return Rv},' +
-      'get wv(){return wv},get yv(){return Yv},get Bv(){return Bv},get yC(){return VC},get wC(){return wC},' +
-      'get fU(){return UU},get A_(){return d_},get CX(){return vX},get r_(){return O_},get xhe(){return rde},' +
-      'get Fhe(){return Ede},get lee(){return fee},get yhe(){return ede},get phe(){return Fhe},get Vhe(){return dde},' +
-      'get Dx(){return xx},get Sx(){return Hx},get Jx(){return AP},get px(){return px},get I(){return I},' +
-      'get uhe(){return Phe},get vhe(){return hde},get Whe(){return cde},get zU(){return zU},get xC(){return xC},' +
-      'get aU(){return aU},get oU(){return oU},get YC(){return XC},get KC(){return $C},get jC(){return jC},' +
-      'get VC(){return VC},get Ibe(){return rLe},get Np(){return gp},get mp(){return Hp},get SQ(){return MQ},' +
-      'get uQ(){return DQ},get ka(){return ka},get Ed(){return dd},get cd(){return Td},get Fn(){return Fn},' +
-      'get Wn(){return Wn},get mc(){return mc}};' +
-      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  }
-  if ($current) {
-    $bridge = $endTarget + 'window.__smmMod={' +
-      'get Bb(){return Kb},get wt(){return xt},get Pt(){return Gt},get Gt(){return Ft},get Jt(){return Zt},' +
-      'get ub(){return bb},get Sb(){return Db},get bX(){return A$},get qX(){return g$},get She(){return tde},' +
-      'get Uc(){return Gc},get Kb(){return sL},get Ba(){return ya},get Mbe(){return nke},get wbe(){return hke},' +
-      'get ybe(){return cke},get Gbe(){return Rke},get QRe(){return Tue},get M3(){return o5},get D3(){return s5},' +
-      'get ML(){return VL},get BL(){return QL},get sx(){return Ux},get tx(){return Dx},get eS(){return ES},' +
-      'get rS(){return uS},get MO(){return xO},get tS(){return cS},get sS(){return SS},get sL(){return mL},' +
-      'get SL(){return UL},get jn(){return zn},get Jn(){return Zn},get Ra(){return Sa},get qn(){return Xn},' +
-      'get md(){return Ld},get Hb(){return xb},get rk(){return pk},get dk(){return Lk},get sv(){return Bv},' +
-      'get wv(){return _v},get yv(){return rV},get Bv(){return Xv},get yC(){return eU},get wC(){return JC},' +
-      'get fU(){return QU},get A_(){return C_},get CX(){return o$},get r_(){return x_},get xhe(){return Dde},' +
-      'get Fhe(){return kde},get lee(){return Yee},get yhe(){return pde},get phe(){return ade},get Vhe(){return Bde},' +
-      'get Dx(){return _x},get Sx(){return Vx},get Jx(){return pP},get px(){return xx},get I(){return I},' +
-      'get uhe(){return Ade},get vhe(){return Ude},get Whe(){return Cde},get zU(){return lB},get xC(){return ZC},' +
-      'get aU(){return SU},get oU(){return uU},get YC(){return lU},get KC(){return EU},get jC(){return nU},' +
-      'get VC(){return eU},get Ibe(){return XLe},get Np(){return Cp},get mp(){return Up},get SQ(){return KQ},' +
-      'get uQ(){return jQ},get ka(){return Ca},get Ed(){return ud},get cd(){return Od},get Fn(){return Wn},' +
-      'get Wn(){return vn},get mc(){return Mc}};' +
-      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  }
-  if ($v1113) {
-    $bridge = $endTarget + 'window.__smmMod={' +
-      'get Bb(){return Kb},get wt(){return xt},get Pt(){return Gt},get Gt(){return Ft},get Jt(){return Zt},' +
-      'get ub(){return bb},get Sb(){return Db},get bX(){return A$},get qX(){return g$},get She(){return ide},' +
-      'get Uc(){return Gc},get Kb(){return sL},get Ba(){return ya},get Mbe(){return Hke},get wbe(){return yke},' +
-      'get ybe(){return Bke},get Gbe(){return Pke},get QRe(){return mSe},get M3(){return o5},get D3(){return s5},' +
-      'get ML(){return VL},get BL(){return QL},get sx(){return Ux},get tx(){return Dx},get eS(){return Eu},' +
-      'get rS(){return Su},get MO(){return xO},get tS(){return cu},get sS(){return uu},get sL(){return mL},' +
-      'get SL(){return UL},get jn(){return zn},get Jn(){return Zn},get Ra(){return ua},get qn(){return Xn},' +
-      'get md(){return Ld},get Hb(){return xb},get rk(){return pk},get dk(){return Lk},get sv(){return Bv},' +
-      'get wv(){return _v},get yv(){return rV},get Bv(){return Xv},get yC(){return eU},get wC(){return JC},' +
-      'get fU(){return QU},get A_(){return C_},get CX(){return o$},get r_(){return x_},get xhe(){return yde},' +
-      'get Fhe(){return Pde},get lee(){return zee},get yhe(){return Mde},get phe(){return cde},get Vhe(){return Wde},' +
-      'get Dx(){return _x},get Sx(){return Vx},get Jx(){return pP},get px(){return xx},get I(){return I},' +
-      'get uhe(){return lde},get vhe(){return Fde},get Whe(){return Gde},get zU(){return lB},get xC(){return ZC},' +
-      'get aU(){return uU},get oU(){return SU},get YC(){return lU},get KC(){return EU},get jC(){return nU},' +
-      'get VC(){return eU},get Ibe(){return pke},get Np(){return Cp},get mp(){return Up},get SQ(){return KQ},' +
-      'get uQ(){return jQ},get ka(){return Ca},get Ed(){return Sd},get cd(){return Od},get Fn(){return Wn},' +
-      'get Wn(){return vn},get mc(){return Mc}};' +
-      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  }
-  if ($v1114) {
-    $bridge = $endTarget + 'window.__smmMod={' +
-      'get Bb(){return Kb},get wt(){return xt},get Pt(){return Gt},get Gt(){return Ft},get Jt(){return Zt},' +
-      'get ub(){return bb},get Sb(){return Db},get bX(){return A$},get qX(){return g$},get She(){return lde},' +
-      'get Uc(){return Gc},get Kb(){return sL},get Ba(){return ya},get Mbe(){return Mke},get wbe(){return wke},' +
-      'get ybe(){return yke},get Gbe(){return Gke},get QRe(){return fSe},get M3(){return o5},get D3(){return s5},' +
-      'get ML(){return VL},get BL(){return QL},get sx(){return Ux},get tx(){return Dx},get eS(){return Eu},' +
-      'get rS(){return Su},get MO(){return xO},get tS(){return cu},get sS(){return uu},get sL(){return mL},' +
-      'get SL(){return UL},get jn(){return zn},get Jn(){return Zn},get Ra(){return ua},get qn(){return Xn},' +
-      'get md(){return Ld},get Hb(){return xb},get rk(){return pk},get dk(){return Lk},get sv(){return Bv},' +
-      'get wv(){return _v},get yv(){return rV},get Bv(){return Xv},get yC(){return eU},get wC(){return JC},' +
-      'get fU(){return QU},get A_(){return C_},get CX(){return o$},get r_(){return x_},get xhe(){return yde},' +
-      'get Fhe(){return Gde},get lee(){return Jee},get yhe(){return Dde},get phe(){return hde},get Vhe(){return vde},' +
-      'get Dx(){return _x},get Sx(){return Vx},get Jx(){return pP},get px(){return xx},get I(){return I},' +
-      'get uhe(){return Ede},get vhe(){return Wde},get Whe(){return Fde},get zU(){return lB},get xC(){return ZC},' +
-      'get aU(){return uU},get oU(){return SU},get YC(){return lU},get KC(){return EU},get jC(){return nU},' +
-      'get VC(){return eU},get Ibe(){return Ike},get Np(){return Cp},get mp(){return Up},get SQ(){return KQ},' +
-      'get uQ(){return jQ},get ka(){return Ca},get Ed(){return Sd},get cd(){return Od},get Fn(){return Wn},' +
-      'get Wn(){return vn},get mc(){return Mc}};' +
-      "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
-  }
   $Text = $Text.Replace($endTarget, $bridge)
+  Write-Host ("[OK] Auto-detected game symbols: " + (($sym.Keys | ForEach-Object { "$_=$($sym[$_])" }) -join ' ')) -ForegroundColor Green
 
-  # Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
+  # 3. Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
   $cmdTarget = 'if(["A","B","both"].includes(e))return e'
-  $cmdRepl = 'if(["A","B","both","off"].includes(e))return e'
   if ($Text.Contains($cmdTarget)) {
-    $Text = $Text.Replace($cmdTarget, $cmdRepl)
+    $Text = $Text.Replace($cmdTarget, 'if(["A","B","both","off"].includes(e))return e')
   }
   return $Text
 }
