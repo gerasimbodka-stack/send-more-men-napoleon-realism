@@ -84,7 +84,7 @@ if ($Uninstall) {
 }
 
 $installed = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($asarPath))
-if ($installed.Contains('cloneWars.registerArmies(xt,Ft')) {
+if ($installed.Contains('cloneWars.registerArmies(')) {
   throw 'The Clone Wars mod is installed. Run its uninstall_mod.bat first, then install this mod.'
 }
 
@@ -165,12 +165,12 @@ function Find-NearSym {
 # The game renames its internals in every update, so each name is found by the shape of the code around it.
 # Every pattern must match exactly once and captures the current name of the symbol.
 $script:SymbolShapes = [ordered]@{
-    'Pt' = '\[\.\.\.Je\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.mel\|\|(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.melee\]\|\|(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.fists\)'
+    'Pt' = '\[\.\.\.[A-Za-z0-9_$]+\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.mel\|\|(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.melee\]\|\|(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.fists\)'
     'Gt' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\|\|(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ranged\&\&(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ranged\]\)\],(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=>\{'
     'Jt' = ',(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\];(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])Object(?![A-Za-z0-9_$])\.as'
     'Uc' = ',(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)=>\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\];(?<![A-Za-z0-9_$])if(?![A-Za-z0-9_$])\(!(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)(?<![A-Za-z0-9_$])return(?![A-Za-z0-9_$]);(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
     'jn' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]);(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\('
-    'Jn' = '\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\),(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])=\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\+(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)\*\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\-(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)'
+    'Jn_upper' = '\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=\(\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\),(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])=\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)=>(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\+(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)\*\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\-(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)'
     'wbe' = '\|\|0\)\+(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.supp\),(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.mor,"(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])"\),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
     'M3' = '>4\&\&(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\(\)<\.05\&\&(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])this(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])this(?![A-Za-z0-9_$]),"(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
     'ML' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])of(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.x,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.z,3,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.team'
@@ -204,7 +204,7 @@ function Patch-IndexHtml {
   $mKnobs = Find-NearSym $Text 'window.__dbg.knobs={grade:' 0 80 '(window\.__dbg\.knobs=\{grade:[^}]+\};)' 'debug knobs'
   $endTarget = $mKnobs.Groups[1].Value
 
-  $sym = [ordered]@{}
+  $sym = New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::Ordinal)
   $sym['Bb']  = (Find-NearSym $Text '=function(){const e=this.hFall' 60 30 'const [A-Za-z0-9_$]+=([A-Za-z0-9_$]+)\.prototype\.draw;\1\.prototype\.draw=function\(\)\{const e=this\.hFall' 'unit class').Groups[1].Value
   $sym['wt']  = (Find-NearSym $Text 'get armies(){return ' 0 25 'get armies\(\)\{return ([A-Za-z0-9_$]+)\}' 'armies').Groups[1].Value
   $sym['Sb']  = (Find-NearSym $Text 'get units(){return ' 0 25 'get units\(\)\{return ([A-Za-z0-9_$]+)\}' 'units').Groups[1].Value
@@ -215,7 +215,8 @@ function Patch-IndexHtml {
   $mEd = Find-NearSym $Text '=112,' 20 20 '([A-Za-z0-9_$]+)=112,([A-Za-z0-9_$]+)=70;' 'map bounds'
   $sym['Ed'] = $mEd.Groups[1].Value
   $sym['cd'] = $mEd.Groups[2].Value
-  foreach ($k in $script:SymbolShapes.Keys) { $sym[$k] = Find-Symbol $Text $k }
+  # PowerShell hashtables ignore case, but the game has both jn and Jn
+  foreach ($k in $script:SymbolShapes.Keys) { $sym[($k -creplace '^Jn_upper$','Jn')] = Find-Symbol $Text $k }
 
   $getters = ($sym.Keys | ForEach-Object { "get $_(){return $($sym[$_])}" }) -join ','
   $bridge = $endTarget + "window.__smmMod={" + $getters + "};" +

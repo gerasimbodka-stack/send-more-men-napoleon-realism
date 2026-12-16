@@ -167,8 +167,10 @@ export function initHud() {
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.code === 'F9' || (e.altKey && e.code === 'KeyN')) {
       e.preventDefault();
+      // the game saves a replay on F9: keep the key to the mod
+      e.stopImmediatePropagation();
       expanded = !expanded;
       render();
     }
-  });
+  }, true);
 }
