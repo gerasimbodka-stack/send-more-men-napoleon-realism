@@ -502,13 +502,22 @@ export function initBlackPowderAndMorale(M, registry) {
     }
 
     for (const ldr of leaders) {
-      for (const ally of M.ML(ldr.x, ldr.z, 17)) {
+      const canShoutDrill = now - (ldr._napDrillT || -99) > 9.5;
+      let readyCount = 0;
+      let enemyNear = null;
+      for (const e of M.ML(ldr.x, ldr.z, 82)) {
+        if (e.team !== ldr.team && e.active && e.active()) {
+          enemyNear = e;
+          break;
+        }
+      }
+      for (const ally of M.ML(ldr.x, ldr.z, 22)) {
         if (ally === ldr || ally.team !== ldr.team || !ally.active()) continue;
         ally._napOfficerNear = true;
         if (ally.mor != null && ally.morB != null) {
-          if (ally.morS === 'broken' && ally.mor > 16 && M.jn() < 0.14) {
+          if (ally.morS === 'broken' && ally.mor > 16 && M.jn() < 0.16) {
             ally.morS = 'rally';
-            ally.mor = Math.max(ally.mor, 36);
+            ally.mor = Math.max(ally.mor, 38);
             ally.morT = 0;
             if (M.M3) {
               const rLines = (cfg.russianLabels && ldr.D && ldr.D.key === 'russia1812')
@@ -517,9 +526,39 @@ export function initBlackPowderAndMorale(M, registry) {
               M.M3(ldr, rLines, 2);
             }
           } else if (ally.mor < ally.morB) {
-            ally.mor = Math.min(ally.morB, ally.mor + 1.2);
+            ally.mor = Math.min(ally.morB, ally.mor + 1.5);
           }
         }
+        // Active Officer Preparation & Drill: align facing, prep volleys, steady line
+        if (!ally.gun && !isCavalry(ally) && ally.morS !== 'broken') {
+          if (enemyNear && ally.state === 'idle' && Math.hypot(ally.vx3 || 0, ally.vz3 || 0) < 0.9) {
+            const wantAng = Math.atan2(enemyNear.z - ally.z, enemyNear.x - ally.x);
+            let dAng = wantAng - (ally.face || 0);
+            while (dAng > Math.PI) dAng -= Math.PI * 2;
+            while (dAng < -Math.PI) dAng += Math.PI * 2;
+            ally.face = (ally.face || 0) + dAng * 0.35;
+            if (ally.reload <= 0 && ally.canShoot && ally.canShoot()) {
+              readyCount++;
+              if (ally.volleyDelay < 0) {
+                ally.volleyDelay = 0.25 + (readyCount % 5) * 0.06;
+              }
+            } else if (ally.reload > 0.6) {
+              ally.reload = Math.max(0.2, ally.reload - 0.18);
+            }
+          }
+        }
+      }
+      if (canShoutDrill && readyCount >= 3 && M.M3) {
+        ldr._napDrillT = now;
+        const dk = ldr.D && ldr.D.key;
+        const drillLines = dk === 'russia1812'
+          ? ['ГОТОВЬСЬ! ПРИЦЕЛ!', 'РОВНЯЙСЬ! ПЛИ!', 'ЗАРЯЖАЙ! ДЕРЖАТЬ СТРОЙ!']
+          : dk === 'grandearmee'
+            ? ['APPRÊTEZ VOS ARMES!', 'EN JOUE! FEU!']
+            : dk === 'prussians'
+              ? ['FERTIG! ANSCHLAG!', 'RICHTET EUCH! FEUER!']
+              : ['MAKE READY! PRESENT!', 'DRESS RANKS! STEADY!'];
+        M.M3(ldr, drillLines, 2);
       }
     }
   });

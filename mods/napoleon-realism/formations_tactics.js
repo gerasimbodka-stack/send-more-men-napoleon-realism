@@ -258,7 +258,7 @@ function moveToSlot(u, slot, maxSpd) {
   return u.seek(slot.x, slot.z, maxSpd * u.spd, slot.face);
 }
 
-function assignDiamondSlots(units, ax, az, targetX, targetZ) {
+function assignDiamondSlots(M, units, ax, az, targetX, targetZ) {
   const n = units.length;
   if (n < 3) return;
   const dx = targetX - ax;
@@ -270,18 +270,23 @@ function assignDiamondSlots(units, ax, az, targetX, targetZ) {
   const rz = fx;
   const face = Math.atan2(fz, fx);
   const sorted = units.slice().sort((a, b) => a.id - b.id);
-  // Geometric diamond / wedge: expands to widest waist, then tapers behind
+  // Advance diamond tip FORWARD toward the enemy (never behind the riders' own centroid!)
+  const lead = Math.min(26, Math.max(8, dist * 0.48));
   const halfRows = Math.max(1, Math.ceil(Math.sqrt(n)));
+  const maxX = Math.max(30, (M.Ed || 112) - 8);
+  const maxZ = Math.max(25, (M.cd || 70) - 8);
   let idx = 0;
   let row = 0;
   while (idx < n) {
     const rowWidth = row <= halfRows ? Math.min(n - idx, row + 1) : Math.min(n - idx, Math.max(1, 2 * halfRows - row + 1));
-    const fwd = -row * 2.1;
+    const fwd = lead - row * 2.15;
     for (let j = 0; j < rowWidth; j++) {
       const lat = (j - (rowWidth - 1) / 2) * 1.95;
+      const sx = Math.max(-maxX, Math.min(maxX, ax + fx * fwd + rx * lat));
+      const sz = Math.max(-maxZ, Math.min(maxZ, az + fz * fwd + rz * lat));
       tacState.unitSlot.set(sorted[idx], {
-        x: ax + fx * fwd + rx * lat,
-        z: az + fz * fwd + rz * lat,
+        x: sx,
+        z: sz,
         face,
         posture: 'diamond',
         rank: row,
@@ -667,8 +672,8 @@ export function initFormationsAndTactics(M, registry) {
             const score = (e.gun || (e.T && e.T.gun)) ? d * 0.65 : d;
             if (score < bestScore) { bestScore = score; tgt = e; }
           }
-          if (tgt && dist2D(cx, cz, tgt.x, tgt.z) > 10) {
-            assignDiamondSlots(cavUnits, cx, cz, tgt.x, tgt.z);
+          if (tgt && dist2D(cx, cz, tgt.x, tgt.z) > 11) {
+            assignDiamondSlots(M, cavUnits, cx, cz, tgt.x, tgt.z);
             for (const c of cavUnits) c._napInDiamond = true;
             if (now - (tacState._lastDiamShout || -99) > 14) {
               tacState._lastDiamShout = now;

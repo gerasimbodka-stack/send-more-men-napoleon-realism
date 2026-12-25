@@ -435,11 +435,11 @@ function installHistoricMapThumbnails() {
 }
 
 export function initArtilleryAndMaps(M, registry) {
-  // Configure native canister shot hook dynamically
+  // Configure native canister shot hook dynamically (wider realistic smoothbore spread!)
   const syncCanisterGlobals = () => {
     const on = cfg.enabled && cfg.canisterAndBrutalArtillery;
-    window.__smmCanisterPellets = on ? 44 : 26;
-    window.__smmCanisterSpread = on ? 0.14 : 0.1;
+    window.__smmCanisterPellets = on ? 42 : 26;
+    window.__smmCanisterSpread = on ? 0.19 : 0.1;
   };
   syncCanisterGlobals();
 

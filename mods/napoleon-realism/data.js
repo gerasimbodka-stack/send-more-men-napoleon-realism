@@ -217,14 +217,14 @@ export function applyNapoleonicData(M) {
     }
   }
 
-  // 4. Overhaul Napoleonic Artillery (Brutal v2.0 Canister & Heavy Roundshot)
+  // 4. Overhaul Napoleonic Artillery (Imperfect 1812 Smoothbores — terrifying canister & realistic scatter, NOT sniper lasers)
   if (Jt) {
-    if (Jt.eightpdr) Object.assign(Jt.eightpdr, { range: 156, canR: 52, v: 92, rate: 1.25 });
-    if (Jt.ninepdr) Object.assign(Jt.ninepdr, { range: 162, canR: 54, v: 95, rate: 1.18 });
-    if (Jt.sixpdrpr) Object.assign(Jt.sixpdrpr, { range: 148, canR: 48, v: 90, rate: 1.3 });
-    if (Jt.sixpouce) Object.assign(Jt.sixpouce, { range: 150, canR: 48, v: 82, rate: 1.15 });
-    if (Jt.fivehalf) Object.assign(Jt.fivehalf, { range: 152, canR: 48, v: 84, rate: 1.15 });
-    if (Jt.sevenpdr) Object.assign(Jt.sevenpdr, { range: 146, canR: 46, v: 80, rate: 1.2 });
+    if (Jt.eightpdr) Object.assign(Jt.eightpdr, { range: 148, canR: 50, v: 76, rate: 1.08 });
+    if (Jt.ninepdr) Object.assign(Jt.ninepdr, { range: 154, canR: 52, v: 78, rate: 1.02 });
+    if (Jt.sixpdrpr) Object.assign(Jt.sixpdrpr, { range: 140, canR: 48, v: 74, rate: 1.12 });
+    if (Jt.sixpouce) Object.assign(Jt.sixpouce, { range: 142, canR: 46, v: 70, rate: 1.0 });
+    if (Jt.fivehalf) Object.assign(Jt.fivehalf, { range: 144, canR: 46, v: 72, rate: 1.0 });
+    if (Jt.sevenpdr) Object.assign(Jt.sevenpdr, { range: 138, canR: 45, v: 70, rate: 1.05 });
 
     // Russian 1812 Unicorn (Единорог) & 6-pdr Canister battery
     if (Jt.eightpdr && !Jt.russia12pdr) {
@@ -234,10 +234,10 @@ export function applyNapoleonicData(M) {
         bore: 7,
         metal: '#8a6b3e',
         carriage: '#32482c',
-        range: 168,
-        canR: 56,
-        v: 96,
-        rate: 1.22,
+        range: 158,
+        canR: 54,
+        v: 80,
+        rate: 1.05,
         crew: 5,
       });
     }
@@ -248,10 +248,10 @@ export function applyNapoleonicData(M) {
         bore: 6,
         metal: '#9c7840',
         carriage: '#2f4528',
-        range: 142,
-        canR: 54,
-        v: 90,
-        rate: 1.48,
+        range: 136,
+        canR: 52,
+        v: 72,
+        rate: 1.24,
         crew: 4,
       });
     }
