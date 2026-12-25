@@ -76,7 +76,26 @@ function registerRussia1812(M) {
   const baseHeavy = findUnit(['cuirassier', 'heavyd']);
   const baseLight = findUnit(['hussar', 'dragoon']);
 
-  const greenPal = { cloth: '#23422a', trim: '#a82824', belt: '#dfd8c8', leather: '#30241b', helm: '#1c201e', plume: '#c63228' };
+  const greenPal = {
+    cloth: ['#23422a', '#284a30', '#1e3a24'],
+    trousers: ['#e2ddd0', '#d8d2c4', '#ece8dc'],
+    wrap: '#1e1e1c',
+    leather: '#e6e0d2',
+    helm: '#1c201e',
+    trim: '#a82824',
+  };
+  const basePalette = src.palette ? JSON.parse(JSON.stringify(src.palette)) : {};
+  const russiaPalette = Object.assign({}, basePalette, {
+    cloth: ['#23422a', '#284a30', '#1e3a24'],
+    trousers: ['#e2ddd0', '#d8d2c4', '#ece8dc'],
+    wrap: '#1a1a1a',
+    leather: '#e6e0d2',
+    skin: Array.isArray(basePalette.skin) ? basePalette.skin : ['#e0b494', '#d8a988', '#cf9c7c'],
+    hair: Array.isArray(basePalette.hair) ? basePalette.hair : ['#6a4a2a', '#3a2a1a', '#a07040', '#c9a25a'],
+    helm: '#1c201e',
+    trim: '#a82824',
+    shields: [{ f: '#23422a', p: '#e0b84e', pat: 'plain' }],
+  });
   const units = [
     cloneUnitTemplate(baseLine, {
       key: 'line',
@@ -98,7 +117,7 @@ function registerRussia1812(M) {
       nerve: 0.52,
       _napRole: 'elite',
       _napSkill: 0.96,
-      pal: Object.assign({}, greenPal, { trim: '#d4ab48', plume: '#e6c15a' }),
+      pal: Object.assign({}, greenPal, { trim: '#d4ab48' }),
     }),
     cloneUnitTemplate(baseSkirm, {
       key: 'jaeger',
@@ -108,7 +127,7 @@ function registerRussia1812(M) {
       steady: 1.15,
       _napRole: 'skirmish',
       _napSkill: 0.87,
-      pal: Object.assign({}, greenPal, { cloth: '#1c3824', trim: '#3b6c40', belt: '#2a221b' }),
+      pal: Object.assign({}, greenPal, { cloth: ['#1c3824', '#18301e'], trousers: ['#2c3a2c'], trim: '#3b6c40', leather: '#2a221b' }),
     }),
     cloneUnitTemplate(baseMilitia, {
       key: 'opolchenie',
@@ -119,7 +138,7 @@ function registerRussia1812(M) {
       nerve: 0.08,
       _napRole: 'militia',
       _napSkill: 0.5,
-      pal: { cloth: '#5c584e', trim: '#8a6d3b', belt: '#4a3a2c', leather: '#3a2d20', helm: '#3e3a32' },
+      pal: { cloth: ['#5c584e', '#4f4b42'], trousers: ['#4e483c'], trim: '#8a6d3b', leather: '#3a2d20', helm: '#3e3a32' },
     }),
     cloneUnitTemplate(baseSkirm, {
       key: 'partisan',
@@ -129,7 +148,7 @@ function registerRussia1812(M) {
       steady: 1.05,
       _napRole: 'skirmish',
       _napSkill: 0.83,
-      pal: { cloth: '#4a4236', trim: '#782e24', belt: '#34261c', leather: '#2e2218', helm: '#342e26' },
+      pal: { cloth: ['#4a4236', '#3d362c'], trousers: ['#3a3228'], trim: '#782e24', leather: '#2e2218', helm: '#342e26' },
     }),
     cloneUnitTemplate(baseLight, {
       key: 'cossack',
@@ -141,7 +160,7 @@ function registerRussia1812(M) {
       _napRole: 'cav_light',
       _napSkill: 0.86,
       mount: ALL_NAPOLEONIC_COATS.slice(),
-      pal: { cloth: '#1f3654', trim: '#b82c2c', belt: '#dfd8c8', leather: '#2a2018', helm: '#1d1c1b' },
+      pal: { cloth: ['#1f3654', '#1b2e48'], trousers: ['#1f3654'], trim: '#b82c2c', leather: '#2a2018', helm: '#1d1c1b' },
     }),
     cloneUnitTemplate(baseHeavy, {
       key: 'cuirassier',
@@ -153,7 +172,7 @@ function registerRussia1812(M) {
       fear: 0.48,
       _napRole: 'cav_heavy',
       _napSkill: 0.91,
-      pal: { cloth: '#dfd8c8', trim: '#a82824', belt: '#cfc5b0', leather: '#2b2016', helm: '#1b1b1c' },
+      pal: { cloth: ['#dfd8c8', '#d5cebc'], trousers: ['#dfd8c8'], trim: '#a82824', leather: '#2b2016', helm: '#1b1b1c' },
     }),
     cloneUnitTemplate(baseLight, {
       key: 'hussar',
@@ -164,7 +183,7 @@ function registerRussia1812(M) {
       fear: 0.34,
       _napRole: 'cav_light',
       _napSkill: 0.84,
-      pal: { cloth: '#6a1f24', trim: '#d4ab48', belt: '#dfd8c8', leather: '#2e2018', helm: '#1c1b1c' },
+      pal: { cloth: ['#6a1f24', '#5c1a1e'], trousers: ['#d8d0bc'], trim: '#d4ab48', leather: '#2e2018', helm: '#1c1b1c' },
     }),
     cloneUnitTemplate(baseOfficer, {
       key: 'officer',
@@ -210,7 +229,7 @@ function registerRussia1812(M) {
     name: 'IMPERIAL RUSSIA 1812',
     short: 'RUSSIA 1812',
     pool: true,
-    banner: src.banner || 'tricolore',
+    banner: src.banner || 'prussia',
     hud: '#5b8a4a',
     doctrine: 'hold',
     cry: 'out',
@@ -223,8 +242,17 @@ function registerRussia1812(M) {
       win: ['УРА!', 'ПОБЕДА!', 'ЗА ОТЕЧЕСТВО!'],
       cry: ['В ШТЫКИ!', 'НЕ ОТСТУПАТЬ!', 'УРА!'],
       hold: ['СТОЯТЬ НАСМЕРТЬ!', 'ДЕРЖАТЬ СТРОЙ!'],
-      break: ['ОТХОДИМ!', 'СПАСАЙ ЗНАМЯ!'],
+      cover: ['ЛОЖИСЬ!', 'УКРЫТИЕ!'],
+      volley: ['ПЛИ!', 'ОГОНЬ!', 'ЗАЛП!'],
+      kill: ['УРА!', 'ЕЩЁ ОДИН!'],
+      hurt: ['Я РАНЕН!', 'ПОМОГИТЕ!'],
+      die: ['АХ!', 'УХ!'],
+      reload: ['ЗАРЯЖАЙ!'],
+      move: ['ВПЕРЁД!', 'ШАГОМ МАРШ!'],
+      snipe: ['ПО ОФИЦЕРАМ!'],
+      rally: ['К ЗНАМЕНИ!', 'СОБРАТЬСЯ!'],
     },
+    palette: russiaPalette,
     units,
   };
 
