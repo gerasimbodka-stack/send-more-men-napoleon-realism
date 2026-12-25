@@ -335,6 +335,72 @@ function polishGrandeArmee(M) {
   }
 }
 
+function installHistoricMapThumbnails() {
+  const MAP_THUMB_SOURCE = {
+    'AUSTERLITZ 1805 / АУСТЕРЛИЦ': { src: 'HILL FORT', filter: 'saturate(0.75) brightness(1.04) contrast(1.06) sepia(0.18)' },
+    'BORODINO 1812 / БОРОДИНО': { src: 'CEMETERY RIDGE', filter: 'saturate(0.88) brightness(0.98) contrast(1.08) sepia(0.2)' },
+    'SMOLENSK 1812 / СМОЛЕНСК': { src: 'RUINED CITY', filter: 'saturate(0.7) brightness(0.9) contrast(1.12) sepia(0.26)' },
+    'MOSCOW APPROACHES / ПОДСТУПЫ К МОСКВЕ': { src: 'FARMLAND', filter: 'saturate(0.82) brightness(0.96) contrast(1.06) sepia(0.22)' },
+    'WATERLOO 1815 / ВАТЕРЛОО': { src: 'HOUGOUMONT', filter: 'saturate(0.85) brightness(0.95) contrast(1.08) sepia(0.14)' },
+  };
+
+  const applyThumbs = () => {
+    const root = document.getElementById('mapsel');
+    if (!root) return;
+    const cards = root.querySelectorAll('.mcard');
+    if (!cards.length) return;
+    const byName = new Map();
+    for (const c of cards) {
+      const name = (c.querySelector('.mn')?.textContent || '').trim().toUpperCase();
+      const th = c.querySelector('.mth');
+      const bg = th && th.style && th.style.backgroundImage;
+      if (name && bg) byName.set(name, bg);
+    }
+    for (const c of cards) {
+      const name = (c.querySelector('.mn')?.textContent || '').trim().toUpperCase();
+      const spec = MAP_THUMB_SOURCE[name];
+      if (!spec) continue;
+      const th = c.querySelector('.mth');
+      const srcBg = byName.get(spec.src);
+      if (th && srcBg && th.style.backgroundImage !== srcBg) {
+        th.style.backgroundImage = srcBg;
+        th.style.filter = spec.filter;
+      }
+    }
+    // Also mirror the overhead preview inside the right-hand details pane when one of our 5 maps is selected
+    const detH2 = root.querySelector('.mdet h2');
+    const detName = (detH2?.textContent || '').trim().toUpperCase();
+    const detSpec = MAP_THUMB_SOURCE[detName];
+    if (detSpec) {
+      const srcBg = byName.get(detSpec.src);
+      const ov = root.querySelector('.mdet .mover, .mdet .mov, .mdet .mprev, .mdet .mshot');
+      if (ov && srcBg) {
+        if (ov.style.backgroundImage !== srcBg) {
+          ov.style.backgroundImage = srcBg;
+          ov.style.filter = detSpec.filter;
+        }
+        const emptyLbl = [...ov.querySelectorAll('span')].find(s => /NO OVERHEAD/i.test(s.textContent));
+        if (emptyLbl) emptyLbl.style.display = 'none';
+      }
+    }
+  };
+
+  let timer = null;
+  const schedule = () => {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      applyThumbs();
+    }, 60);
+  };
+
+  if (typeof MutationObserver === 'function' && document.body) {
+    const obs = new MutationObserver(schedule);
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  applyThumbs();
+}
+
 export function initArtilleryAndMaps(M, registry) {
   // Configure native canister shot hook dynamically
   const syncCanisterGlobals = () => {
@@ -347,6 +413,7 @@ export function initArtilleryAndMaps(M, registry) {
   if (cfg.historicMapsAndRussia) {
     registerRussia1812(M);
     registerHistoricMaps(M);
+    installHistoricMapThumbnails();
   }
   polishGrandeArmee(M);
   applyExtraHorseCoats(M);

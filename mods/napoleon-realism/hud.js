@@ -73,7 +73,7 @@ export function initHud() {
     #nap-hud-root * { box-sizing: border-box; }
     .nap-panel {
       pointer-events: auto;
-      width: 368px;
+      width: 404px;
       background: linear-gradient(180deg, rgba(28, 22, 18, 0.96) 0%, rgba(18, 15, 13, 0.97) 100%);
       border: 2px solid #b8944a;
       outline: 1px solid rgba(232, 200, 120, 0.35);
@@ -90,17 +90,18 @@ export function initHud() {
       padding-bottom: 7px;
       margin-bottom: 7px;
     }
-    .nap-title { font-weight: bold; color: #f0d284; font-size: 12px; letter-spacing: 0.9px; text-transform: uppercase; }
+    .nap-title { font-weight: bold; color: #f0d284; font-size: 11.5px; letter-spacing: 0.7px; text-transform: uppercase; white-space: nowrap; }
     .nap-badge {
       display: inline-block;
       margin-left: 6px;
       padding: 1px 5px;
       border: 1px solid rgba(212,171,72,0.65);
       border-radius: 2px;
-      font-size: 9.5px;
+      font-size: 9px;
       color: #f3e4be;
       background: rgba(120, 36, 28, 0.55);
       letter-spacing: 0.5px;
+      vertical-align: middle;
     }
     .nap-sub {
       font-family: Georgia, "Times New Roman", serif;
