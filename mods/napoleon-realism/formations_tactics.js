@@ -183,8 +183,8 @@ function assignColumnSlots(units, ax, az, targetX, targetZ, posture = POSTURE.CO
   const face = Math.atan2(fz, fx);
 
   const files = Math.min(10, Math.max(5, Math.ceil(n / 4)));
-  const fileSp = 1.32;
-  const rankSp = 1.35;
+  const fileSp = 1.48;
+  const rankSp = 1.56;
   const sorted = units.slice().sort((a, b) => a.id - b.id);
 
   for (let i = 0; i < sorted.length; i++) {
@@ -217,8 +217,8 @@ function assignLineSlots(units, ax, az, targetX, targetZ, ranksCount, posture = 
 
   const ranks = Math.max(2, Math.min(3, ranksCount || 2));
   const files = Math.max(1, Math.ceil(n / ranks));
-  const fileSp = 1.32;
-  const rankSp = 1.35;
+  const fileSp = 1.48;
+  const rankSp = 1.58;
 
   const sorted = units.slice().sort((a, b) => {
     if (a._napOrderLat == null) a._napOrderLat = (a.x - ax) * rx + (a.z - az) * rz;
@@ -339,7 +339,13 @@ function getBodyKey(u) {
   if (u.cmdG) return `cmd_${u.team}_${u.cmdG.id}`;
   if (u.genG) return `gen_${u.team}_${u.genG.id}`;
   if (u.slot && u.slot.g) return `slot_${u.team}_${u.slot.g}`;
-  return `team_${u.team}_main`;
+  // v2.2 Split army automatically into distinct historical detachments / platoons (отделения) instead of one giant blob!
+  const role = getUnitRole(u);
+  const tKey = (u.T && u.T.key) || 'line';
+  const platoonIdx = u._napPlatoon != null ? u._napPlatoon : ((u.id || 0) & 1);
+  if (role === 'elite') return `team_${u.team}_elite_${tKey}`;
+  if (role === 'militia') return `team_${u.team}_mil_${platoonIdx}`;
+  return `team_${u.team}_${tKey}_${platoonIdx}`;
 }
 
 export function initFormationsAndTactics(M, registry) {

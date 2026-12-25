@@ -273,6 +273,17 @@ export function applyNapoleonicData(M) {
       // Ensure vanilla's solo QRe charge (via u.elan) stays OFF so soldiers never break formation randomly
       delete u.elan;
 
+      // v2.2 Realistic Battle Endurance: Napoleonic regiments trade multiple smoky volleys instead of melting in seconds
+      if (!u._napHpScaled && u.build && typeof u.build.hp === 'number') {
+        u._napHpScaled = 1;
+        const mult = (u.key === 'garde' || u.key === 'guard' || u.key === 'pavlovsk' || u.key === 'highland' || u.key === 'grenadier')
+          ? 1.28
+          : (u.key === 'landwehr' || u.key === 'opolchenie')
+            ? 1.1
+            : 1.2;
+        u.build.hp = Math.round(u.build.hp * mult);
+      }
+
       if (!u.defence) u.defence = {};
       if (u.key === 'garde') {
         u._napSkill = 1.0;

@@ -87,7 +87,7 @@ export function getUnitRole(u) {
   if (u.G && u.G.officer || k === 'officer') return 'officer';
   if (u.banner || u.T.rank === 'standard' || k === 'eagle' || k === 'colours') return 'standard';
   if (u.T.rank === 'skirm' || k === 'voltigeur' || k === 'rifle' || k === 'jaeger' || k === 'partisan') return 'skirmish';
-  if (k === 'garde' || k === 'highland' || k === 'grenadier' || k === 'pavlovsk') return 'elite';
+  if (k === 'garde' || k === 'guard' || k === 'highland' || k === 'grenadier' || k === 'pavlovsk') return 'elite';
   if (k === 'landwehr' || k === 'opolchenie') return 'militia';
   if (k === 'cossack') return 'cav_light';
   if (u.weapon === 'bayonet' || k === 'ligne' || k === 'line') return 'line';
