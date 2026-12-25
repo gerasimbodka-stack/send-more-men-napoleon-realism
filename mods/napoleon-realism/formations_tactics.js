@@ -375,67 +375,92 @@ export function initFormationsAndTactics(M, registry) {
       }
     }
 
-    // A) Smart Volley Assist for stationary, ready, non-player-controlled Napoleonic line/square troops
-    if (now - tacState.lastVolleyTick >= 0.45) {
+    // A) True Detachment-Level Synchronized Volley Director (общий залп отделения!)
+    if (now - tacState.lastVolleyTick >= 0.25) {
       tacState.lastVolleyTick = now;
-      for (const A of ub) {
-        if (!A) continue;
-        const candidates = [];
-        for (const u of Sb) {
-          if (
-            u.team !== A.team ||
-            !u.active() ||
-            !isNapoleonicUnit(u) ||
-            isPlayerControlled(u) ||
-            !u.rng ||
-            u.rng.free ||
-            !u.canShoot() ||
-            u.state !== 'idle' ||
-            u.reload > 0 ||
-            u.cool > 0 ||
-            u.pinned ||
-            u.volleyDelay >= 0 ||
-            u.napCharging ||
-            u.morS === 'broken' ||
-            getUnitRole(u) === 'skirmish'
-          ) {
+      const detReady = new Map();
+      const detTotal = new Map();
+
+      for (const u of Sb) {
+        if (
+          !u ||
+          !u.active() ||
+          !isNapoleonicUnit(u) ||
+          isPlayerControlled(u) ||
+          u.gun ||
+          isCavalry(u) ||
+          !u.rng ||
+          u.rng.free ||
+          getUnitRole(u) === 'skirmish' ||
+          u.napCharging ||
+          u.morS === 'broken'
+        ) {
+          continue;
+        }
+        const bk = getBodyKey(u);
+        detTotal.set(bk, (detTotal.get(bk) || 0) + 1);
+        if (
+          u.state === 'idle' &&
+          u.reload <= 0 &&
+          u.cool <= 0 &&
+          !u.pinned &&
+          u.volleyDelay < 0 &&
+          u.canShoot &&
+          u.canShoot() &&
+          Math.hypot(u.vx3 || 0, u.vz3 || 0) <= 1.25
+        ) {
+          if (!detReady.has(bk)) detReady.set(bk, []);
+          detReady.get(bk).push(u);
+        }
+      }
+
+      if (!tacState._detVolleyWait) tacState._detVolleyWait = new Map();
+      for (const [bk, readyUnits] of detReady) {
+        const total = detTotal.get(bk) || readyUnits.length;
+        const frac = readyUnits.length / Math.max(1, total);
+        const firstWait = tacState._detVolleyWait.get(bk);
+        if (frac < 0.6 && total >= 6) {
+          if (firstWait == null) tacState._detVolleyWait.set(bk, now);
+          if (now - (firstWait ?? now) < 3.0) {
+            // Hold fire briefly until the rest of the detachment finishes reloading!
             continue;
           }
-          // Only assist units that are actually holding/standing (not sprinting to cover or marching)
-          if (Math.hypot(u.vx3 || 0, u.vz3 || 0) > 1.1) continue;
-          if ((u.ndc ?? 99) < 4.5) continue;
+        }
+        tacState._detVolleyWait.delete(bk);
 
+        // Find the detachment's primary target near its front
+        const rep = readyUnits[0];
+        const maxR = (rep.rng && rep.rng.range ? rep.rng.range[1] : 78) * 0.96;
+        let bestTgt = null;
+        let bestD = 1e9;
+        for (const e of M.ML(rep.x, rep.z, maxR)) {
+          if (e.team === rep.team || !e.active()) continue;
+          const d = dist2D(rep.x, rep.z, e.x, e.z);
+          if (d >= 4 && d < bestD && M.Hb(rep.x, rep.y + 1.4, rep.z, e.x, M.md(e.x, e.z) + 1.1, e.z)) {
+            bestD = d;
+            bestTgt = e;
+          }
+        }
+        if (!bestTgt) continue;
+
+        // Shout the volley command!
+        if (readyUnits.length >= 4) {
+          const teamA = ub[rep.team];
+          if (teamA) shoutOnce(M, rep, teamA.D, 'volley', 5.5);
+        }
+
+        // Fire the ENTIRE detachment together in a tight thunderous ripple (0.02–0.18s)!
+        const skill = rep.T && rep.T._napSkill != null ? rep.T._napSkill : 0.85;
+        const spreadT = Math.max(0.08, 0.22 - skill * 0.12);
+        for (let i = 0; i < readyUnits.length; i++) {
+          const u = readyUnits[i];
           const eff = getEffectivePosture(u);
           const slot = tacState.unitSlot.get(u);
           if (eff === POSTURE.SQUARE && slot && !slot.isOuter) continue;
-
-          const maxR = (u.rng.range ? u.rng.range[1] : 74) * 0.96;
-          let tgt = null;
-          let bestScore = 1e9;
-          for (const e of M.ML(u.x, u.z, maxR)) {
-            if (e.team === u.team || !e.active()) continue;
-            const d = dist2D(u.x, u.z, e.x, e.z);
-            if (d < 4 || d > maxR) continue;
-            if (!M.Hb(u.x, u.y + 1.4, u.z, e.x, M.md(e.x, e.z) + 1.1, e.z)) continue;
-            if (d < bestScore) {
-              bestScore = d;
-              tgt = e;
-            }
-          }
-          if (tgt) candidates.push({ u, tgt, d: bestScore });
-        }
-
-        if (candidates.length > 0) {
-          candidates.sort((a, b) => a.d - b.d);
-          const waveLimit = Math.min(candidates.length, Math.max(2, Math.ceil(candidates.length * 0.65)));
-          for (let i = 0; i < waveLimit; i++) {
-            const { u, tgt } = candidates[i];
-            const skill = u.T && u.T._napSkill != null ? u.T._napSkill : 0.8;
-            u.supTgt = tgt;
-            u.target = tgt;
-            u.aimFace = Math.atan2(tgt.z - u.z, tgt.x - u.x);
-            u.volleyDelay = 0.03 + (i % 5) * (0.04 + (1 - skill) * 0.05);
-          }
+          u.supTgt = bestTgt;
+          u.target = bestTgt;
+          u.aimFace = Math.atan2(bestTgt.z - u.z, bestTgt.x - u.x);
+          u.volleyDelay = 0.02 + (i % 6) * (spreadT / 6);
         }
       }
     }
