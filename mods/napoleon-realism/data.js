@@ -1,7 +1,15 @@
 // Napoleonic Realism Overhaul — Weapons, Units, Artillery & Doctrines
 
 export function applyNapoleonicData(M) {
-  const { Pt, Gt, Jt, wt, Uc } = M;
+  const { Pt, Gt, Jt, wt, Uc, Ly } = M;
+
+  // 0. Fix Bug #1 globally: Keep shouldered muskets TWO-HANDED and cleanly in front of the chest (never behind the back)
+  if (Ly && Ly.shoulder) {
+    Object.assign(Ly.shoulder, { a: -0.92, gx: 0.4, gy: 8.6, two: 1 });
+  }
+  if (M.Kb && M.Kb.shoulder) {
+    Object.assign(M.Kb.shoulder, { a: -0.92, gx: 0.4, gy: 8.6, two: 1 });
+  }
 
   // 1. Custom Bayonet Fencing Attacks (crisp windup & strong lunge/push)
   if (Uc) {
@@ -80,17 +88,70 @@ export function applyNapoleonicData(M) {
       sp: { lean: 0.42, crouch: 5, hipOff: 8, aS: 0.34, aE: -0.1, wA: -0.14 },
       fp: { lean: 0.34, crouch: 5, hipOff: 6, aS: 0.56, aE: -0.04, wA: -0.08 },
     };
+
+    // v2.0 High parry deflect (beats down overhead slashes & long lunges)
+    Uc.bayo_high_parry = {
+      wind: 0.1,
+      act: 0.08,
+      rec: 0.14,
+      dmg: 11,
+      lunge: 6,
+      push: 1,
+      wp: { lean: -0.14, crouch: 2, hipOff: -5, head: 0.02, aS: -1.6, aE: -1.4, wA: -0.35 },
+      sp: { lean: 0.2, crouch: 2, hipOff: 5, aS: -0.75, aE: -0.15, wA: 0.22 },
+      fp: { lean: 0.18, crouch: 2, hipOff: 4, aS: -0.45, aE: -0.1, wA: 0.14 },
+    };
+
+    // v2.0 Low parry sweep (turns aside low thrusts & charges)
+    Uc.bayo_low_parry = {
+      wind: 0.1,
+      act: 0.08,
+      rec: 0.15,
+      dmg: 12,
+      lunge: 7,
+      push: 1,
+      wp: { lean: -0.12, crouch: 4, hipOff: -5, head: 0.06, aS: 1.9, aE: -1.7, wA: 0.28 },
+      sp: { lean: 0.26, crouch: 4, hipOff: 6, aS: 0.65, aE: -0.1, wA: -0.26 },
+      fp: { lean: 0.22, crouch: 3, hipOff: 5, aS: 0.45, aE: 0.0, wA: -0.16 },
+    };
+
+    // v2.0 Standoff bayonet impale (long desperate reach)
+    Uc.bayo_impale = {
+      wind: 0.22,
+      act: 0.11,
+      rec: 0.24,
+      dmg: 25,
+      lunge: 16,
+      push: 1,
+      wp: { lean: -0.3, crouch: 3, hipOff: -8, head: 0.04, aS: 2.68, aE: -2.52, wA: -0.06 },
+      sp: { lean: 0.44, crouch: 4, hipOff: 12, aS: 0.06, aE: 0, wA: 0 },
+      fp: { lean: 0.36, crouch: 4, hipOff: 10, aS: 0.16, aE: 0.04, wA: 0.02 },
+    };
+
+    // v2.0 Brutal flinch / recoil strike (short jab to break clinch)
+    Uc.bayo_flinch = {
+      wind: 0.12,
+      act: 0.08,
+      rec: 0.18,
+      dmg: 10,
+      lunge: 4,
+      push: 1,
+      knock: 1,
+      wp: { lean: -0.24, crouch: 4, hipOff: -4, head: -0.12, aS: -1.25, aE: -1.1, wA: 0.38 },
+      sp: { lean: 0.28, crouch: 3, hipOff: 4, aS: 0.36, aE: -0.12, wA: -0.28 },
+      fp: { lean: 0.22, crouch: 3, hipOff: 3, aS: 0.5, aE: -0.06, wA: -0.18 },
+    };
   }
 
   // 2. Overhaul Bayonet & Napoleonic Melee Weapons
   if (Pt) {
     Pt.bayonet = {
-      attacks: ['bayo_thrust', 'lunge', 'poke', 'bayo_sweep', 'bayo_overhead'],
-      w: [0.34, 0.22, 0.16, 0.14, 0.14],
-      reach: 2.35,
-      cut: 0.08,
-      parry: 0.32,
-      shDmg: 0.85,
+      attacks: ['bayo_thrust', 'bayo_impale', 'lunge', 'poke', 'bayo_sweep', 'bayo_overhead', 'bayo_high_parry', 'bayo_low_parry'],
+      w: [0.24, 0.16, 0.16, 0.12, 0.1, 0.1, 0.06, 0.06],
+      reach: 2.55,
+      cut: 0.1,
+      parry: 0.36,
+      shDmg: 0.9,
       twoHand: 1,
     };
     if (Pt.lance) {
@@ -156,14 +217,44 @@ export function applyNapoleonicData(M) {
     }
   }
 
-  // 4. Overhaul Napoleonic Artillery
+  // 4. Overhaul Napoleonic Artillery (Brutal v2.0 Canister & Heavy Roundshot)
   if (Jt) {
-    if (Jt.eightpdr) Object.assign(Jt.eightpdr, { range: 145, canR: 42, v: 86, rate: 1.05 });
-    if (Jt.ninepdr) Object.assign(Jt.ninepdr, { range: 150, canR: 44, v: 88, rate: 1.0 });
-    if (Jt.sixpdrpr) Object.assign(Jt.sixpdrpr, { range: 138, canR: 40, v: 84, rate: 1.1 });
-    if (Jt.sixpouce) Object.assign(Jt.sixpouce, { range: 140, canR: 38 });
-    if (Jt.fivehalf) Object.assign(Jt.fivehalf, { range: 142, canR: 38 });
-    if (Jt.sevenpdr) Object.assign(Jt.sevenpdr, { range: 136, canR: 36 });
+    if (Jt.eightpdr) Object.assign(Jt.eightpdr, { range: 156, canR: 52, v: 92, rate: 1.25 });
+    if (Jt.ninepdr) Object.assign(Jt.ninepdr, { range: 162, canR: 54, v: 95, rate: 1.18 });
+    if (Jt.sixpdrpr) Object.assign(Jt.sixpdrpr, { range: 148, canR: 48, v: 90, rate: 1.3 });
+    if (Jt.sixpouce) Object.assign(Jt.sixpouce, { range: 150, canR: 48, v: 82, rate: 1.15 });
+    if (Jt.fivehalf) Object.assign(Jt.fivehalf, { range: 152, canR: 48, v: 84, rate: 1.15 });
+    if (Jt.sevenpdr) Object.assign(Jt.sevenpdr, { range: 146, canR: 46, v: 80, rate: 1.2 });
+
+    // Russian 1812 Unicorn (Единорог) & 6-pdr Canister battery
+    if (Jt.eightpdr && !Jt.russia12pdr) {
+      Jt.russia12pdr = Object.assign({}, Jt.eightpdr, {
+        name: '12-PDR UNICORN',
+        len: 34,
+        bore: 7,
+        metal: '#8a6b3e',
+        carriage: '#32482c',
+        range: 168,
+        canR: 56,
+        v: 96,
+        rate: 1.22,
+        crew: 5,
+      });
+    }
+    if (Jt.sixpdrpr && !Jt.canister6pdr) {
+      Jt.canister6pdr = Object.assign({}, Jt.sixpdrpr, {
+        name: '6-PDR CANISTER',
+        len: 28,
+        bore: 6,
+        metal: '#9c7840',
+        carriage: '#2f4528',
+        range: 142,
+        canR: 54,
+        v: 90,
+        rate: 1.48,
+        crew: 4,
+      });
+    }
   }
 
   // 5. Enrich Napoleonic Armies & Unit Templates (Distinct Historical Training Tiers; NO solo elan!)

@@ -1,0 +1,409 @@
+// Napoleonic Realism Overhaul v2.0 — Russian Empire 1812, Historic Maps, 19 Horse Coats & Brutal Canister Artillery
+import { cfg, isNapoleonicUnit, isNapoleonicBattle } from './config.js';
+import { bpState } from './blackpowder_morale.js';
+
+const EXTRA_HORSE_COATS = {
+  fleabitten: ['#d2cec6', '#a8a298', '#e6e2da', '', '#d8d4cc'],
+  blackblaze: ['#1f1e20', '#121214', '#181718', '', '#ece9e2'],
+  sealbrown: ['#3d291e', '#261810', '#1d1510', '', '#8c5e3a'],
+  buckskin: ['#c4a26a', '#967642', '#26201a', '', '#2a241e'],
+  sorrel: ['#9e4c2a', '#73331a', '#b8764a', '', '#e8dfd2'],
+  grullo: ['#78726c', '#544e4a', '#2c2926', '', '#383430'],
+  piebald: ['#232224', '#141316', '#e8e4dc', '', '#edeae2'],
+  skewbald: ['#7c4628', '#562e18', '#ebe6de', '', '#eeeae2'],
+  mahogany: ['#54261a', '#36160e', '#201410', '', '#6e3a28'],
+  strawberry: ['#9f6258', '#78443c', '#d0a8a0', '', '#e4d4d0'],
+};
+
+const ALL_NAPOLEONIC_COATS = [
+  'bay', 'chestnut', 'black', 'grey', 'dun', 'palomino', 'roan', 'dapple', 'liver',
+  ...Object.keys(EXTRA_HORSE_COATS),
+];
+
+function applyExtraHorseCoats(M) {
+  if (!cfg.extraHorses || !M.horses || !M.horseCoats) return;
+  for (const [name, palette] of Object.entries(EXTRA_HORSE_COATS)) {
+    if (!M.horses[name]) M.horses[name] = palette;
+    if (!M.horseCoats.includes(name)) M.horseCoats.push(name);
+  }
+  const wt = M.wt || {};
+  for (const armyKey of ['grandearmee', 'peninsula', 'prussians', 'russia1812']) {
+    const army = wt[armyKey];
+    if (!army || !Array.isArray(army.units)) continue;
+    for (const u of army.units) {
+      if (u && u.mount) {
+        if (u.key === 'cuirassier' || u.key === 'heavyd') {
+          u.mount = ['black', 'blackblaze', 'sealbrown', 'bay', 'mahogany', 'chestnut', 'dapple', 'fleabitten', 'darkbay'].filter(c => M.horses[c]);
+        } else if (u.key === 'cossack') {
+          u.mount = ALL_NAPOLEONIC_COATS.slice();
+        } else {
+          u.mount = ALL_NAPOLEONIC_COATS.slice();
+        }
+      }
+    }
+  }
+}
+
+function cloneUnitTemplate(base, overrides) {
+  const c = JSON.parse(JSON.stringify(base));
+  Object.assign(c, overrides);
+  if (overrides.pal && base.pal) c.pal = Object.assign({}, base.pal, overrides.pal);
+  if (overrides.defence && base.defence) c.defence = Object.assign({}, base.defence, overrides.defence);
+  return c;
+}
+
+function registerRussia1812(M) {
+  const wt = M.wt;
+  if (!wt || wt.russia1812) return;
+  const src = wt.prussians || wt.grandearmee;
+  if (!src || !Array.isArray(src.units)) return;
+
+  const findUnit = keys => {
+    for (const k of keys) {
+      const u = src.units.find(x => x && x.key === k);
+      if (u) return u;
+    }
+    return src.units[0];
+  };
+
+  const baseLine = findUnit(['line', 'ligne']);
+  const baseElite = findUnit(['grenadier', 'garde', 'highland']);
+  const baseSkirm = findUnit(['jaeger', 'voltigeur', 'rifle']);
+  const baseMilitia = findUnit(['landwehr', 'line', 'ligne']);
+  const baseOfficer = findUnit(['officer']);
+  const baseStd = findUnit(['colours', 'eagle']);
+  const baseGun = findUnit(['gunner']);
+  const baseHeavy = findUnit(['cuirassier', 'heavyd']);
+  const baseLight = findUnit(['hussar', 'dragoon']);
+
+  const greenPal = { cloth: '#23422a', trim: '#a82824', belt: '#dfd8c8', leather: '#30241b', helm: '#1c201e', plume: '#c63228' };
+  const units = [
+    cloneUnitTemplate(baseLine, {
+      key: 'line',
+      name: 'LINE MUSKETEER',
+      cost: baseLine.cost || 12,
+      morale: 78,
+      steady: 1.28,
+      nerve: 0.25,
+      _napRole: 'line',
+      _napSkill: 0.85,
+      pal: greenPal,
+    }),
+    cloneUnitTemplate(baseElite, {
+      key: 'pavlovsk',
+      name: 'PAVLOVSK GRENADIER',
+      cost: (baseElite.cost || 22),
+      morale: 92,
+      steady: 1.52,
+      nerve: 0.52,
+      _napRole: 'elite',
+      _napSkill: 0.96,
+      pal: Object.assign({}, greenPal, { trim: '#d4ab48', plume: '#e6c15a' }),
+    }),
+    cloneUnitTemplate(baseSkirm, {
+      key: 'jaeger',
+      name: 'JAEGER',
+      cost: baseSkirm.cost || 15,
+      morale: 74,
+      steady: 1.15,
+      _napRole: 'skirmish',
+      _napSkill: 0.87,
+      pal: Object.assign({}, greenPal, { cloth: '#1c3824', trim: '#3b6c40', belt: '#2a221b' }),
+    }),
+    cloneUnitTemplate(baseMilitia, {
+      key: 'opolchenie',
+      name: 'OPOLCHENIE MILITIA',
+      cost: Math.max(6, Math.round((baseMilitia.cost || 10) * 0.78)),
+      morale: 56,
+      steady: 0.9,
+      nerve: 0.08,
+      _napRole: 'militia',
+      _napSkill: 0.5,
+      pal: { cloth: '#5c584e', trim: '#8a6d3b', belt: '#4a3a2c', leather: '#3a2d20', helm: '#3e3a32' },
+    }),
+    cloneUnitTemplate(baseSkirm, {
+      key: 'partisan',
+      name: '1812 PARTISAN',
+      cost: Math.max(9, (baseSkirm.cost || 15) - 2),
+      morale: 70,
+      steady: 1.05,
+      _napRole: 'skirmish',
+      _napSkill: 0.83,
+      pal: { cloth: '#4a4236', trim: '#782e24', belt: '#34261c', leather: '#2e2218', helm: '#342e26' },
+    }),
+    cloneUnitTemplate(baseLight, {
+      key: 'cossack',
+      name: 'DON COSSACK',
+      cost: Math.max(18, (baseLight.cost || 24)),
+      morale: 80,
+      steady: 1.18,
+      fear: 0.42,
+      _napRole: 'cav_light',
+      _napSkill: 0.86,
+      mount: ALL_NAPOLEONIC_COATS.slice(),
+      pal: { cloth: '#1f3654', trim: '#b82c2c', belt: '#dfd8c8', leather: '#2a2018', helm: '#1d1c1b' },
+    }),
+    cloneUnitTemplate(baseHeavy, {
+      key: 'cuirassier',
+      name: 'CUIRASSIER',
+      cost: baseHeavy.cost || 34,
+      morale: 86,
+      steady: 1.38,
+      nerve: 0.4,
+      fear: 0.48,
+      _napRole: 'cav_heavy',
+      _napSkill: 0.91,
+      pal: { cloth: '#dfd8c8', trim: '#a82824', belt: '#cfc5b0', leather: '#2b2016', helm: '#1b1b1c' },
+    }),
+    cloneUnitTemplate(baseLight, {
+      key: 'hussar',
+      name: 'HUSSAR',
+      cost: baseLight.cost || 24,
+      morale: 78,
+      steady: 1.15,
+      fear: 0.34,
+      _napRole: 'cav_light',
+      _napSkill: 0.84,
+      pal: { cloth: '#6a1f24', trim: '#d4ab48', belt: '#dfd8c8', leather: '#2e2018', helm: '#1c1b1c' },
+    }),
+    cloneUnitTemplate(baseOfficer, {
+      key: 'officer',
+      name: 'OFFICER',
+      _napRole: 'officer',
+      _napSkill: 0.92,
+      pal: Object.assign({}, greenPal, { trim: '#e0b84e' }),
+    }),
+    cloneUnitTemplate(baseStd, {
+      key: 'colours',
+      name: 'REGIMENTAL STANDARD',
+      _napRole: 'standard',
+      _napSkill: 0.85,
+      pal: Object.assign({}, greenPal, { trim: '#e0b84e' }),
+    }),
+  ];
+
+  if (baseGun) {
+    units.push(
+      cloneUnitTemplate(baseGun, {
+        key: 'gunner',
+        name: '12-PDR UNICORN',
+        gun: (M.Jt && M.Jt.russia12pdr) ? 'russia12pdr' : (baseGun.gun || 'eightpdr'),
+        _napRole: 'artillery',
+        _napSkill: 0.88,
+        pal: greenPal,
+      }),
+      cloneUnitTemplate(baseGun, {
+        key: 'canister6pdr',
+        name: '6-PDR CANISTER',
+        gun: (M.Jt && M.Jt.canister6pdr) ? 'canister6pdr' : (baseGun.gun || 'sixpdrpr'),
+        cost: Math.max(24, (baseGun.cost || 34) - 4),
+        _napRole: 'artillery',
+        _napSkill: 0.9,
+        pal: Object.assign({}, greenPal, { trim: '#c84228' }),
+      }),
+    );
+  }
+
+  for (const u of units) delete u.elan;
+
+  wt.russia1812 = {
+    name: 'IMPERIAL RUSSIA 1812',
+    short: 'RUSSIA 1812',
+    pool: true,
+    banner: src.banner || 'tricolore',
+    hud: '#5b8a4a',
+    doctrine: 'hold',
+    cry: 'out',
+    era: 'napoleonic',
+    lineFire: { ranks: 3 },
+    form: 'line',
+    victory: 'ЗА ЦАРЯ И ОТЕЧЕСТВО! RUSSIA HOLDS THE FIELD',
+    defeat: 'THE IMPERIAL REGIMENT FELL TO THE LAST MAN',
+    lines: {
+      win: ['УРА!', 'ПОБЕДА!', 'ЗА ОТЕЧЕСТВО!'],
+      cry: ['В ШТЫКИ!', 'НЕ ОТСТУПАТЬ!', 'УРА!'],
+      hold: ['СТОЯТЬ НАСМЕРТЬ!', 'ДЕРЖАТЬ СТРОЙ!'],
+      break: ['ОТХОДИМ!', 'СПАСАЙ ЗНАМЯ!'],
+    },
+    units,
+  };
+
+  if (typeof window.__smmRefreshArmies === 'function') {
+    window.__smmRefreshArmies();
+  }
+}
+
+function registerHistoricMaps(M) {
+  const maps = M.maps;
+  if (!maps) return;
+  const napFit = e => Array.isArray(e) && e.some(a => a && (a.era === 'napoleonic' || a.era === 'gunpowder' || a.key === 'russia1812'));
+
+  const defs = {
+    austerlitz_1805: {
+      key: 'austerlitz_1805',
+      name: 'AUSTERLITZ 1805 / АУСТЕРЛИЦ',
+      era: 'classic',
+      gen: 'hillfort',
+      def: 1,
+      trees: 0.45,
+      pond: 0.2,
+      road: 1,
+      ruin: 0,
+      rocks: 8,
+      tufts: 1.0,
+      fog: '#c9c4b6',
+      fit: napFit,
+      blurb: 'PRATZEN HEIGHTS, 2 DECEMBER 1805. COLD MORNING MIST OVER THE RIDGE; ARTILLERY DOMINATES THE FROZEN APPROACHES.',
+    },
+    borodino_1812: {
+      key: 'borodino_1812',
+      name: 'BORODINO 1812 / БОРОДИНО',
+      era: 'classic',
+      gen: 'gettysburg',
+      def: 1,
+      trees: 0.55,
+      pond: 0,
+      road: 1,
+      ruin: 0,
+      rocks: 12,
+      tufts: 1.15,
+      fog: '#b2aa9c',
+      fit: napFit,
+      blurb: 'THE GREAT REDOUBT & BAGRATION FLECHES, 7 SEPTEMBER 1812. HEAVY ARTILLERY, CANISTER, AND STUBBORN BAYONET STANDS.',
+    },
+    smolensk_1812: {
+      key: 'smolensk_1812',
+      name: 'SMOLENSK 1812 / СМОЛЕНСК',
+      era: 'classic',
+      gen: 'city',
+      trees: 0.3,
+      pond: 0,
+      road: 1,
+      ruin: 1,
+      rocks: 6,
+      tufts: 0.35,
+      fog: '#8d8278',
+      fit: napFit,
+      blurb: 'BURNING RAMPARTS OF SMOLENSK, AUGUST 1812. ASH, SMOKE, AND CLOSE-RANGE CANISTER THROUGH RUINED STREETS.',
+    },
+    moscow_1812: {
+      key: 'moscow_1812',
+      name: 'MOSCOW APPROACHES / ПОДСТУПЫ К МОСКВЕ',
+      era: 'classic',
+      gen: 'farmland',
+      trees: 0.6,
+      pond: 0.15,
+      road: 1,
+      ruin: 0,
+      rocks: 6,
+      tufts: 1.25,
+      fog: '#afa79a',
+      fit: napFit,
+      blurb: 'WHEATFIELDS, TIMBER FENCES, AND PARTISAN AMBUSH ROADS ON THE OLD SMOLENSK HIGHWAY TO MOSCOW, 1812.',
+    },
+    waterloo_1815: {
+      key: 'waterloo_1815',
+      name: 'WATERLOO 1815 / ВАТЕРЛОО',
+      era: 'classic',
+      gen: 'farmland',
+      def: 1,
+      trees: 0.4,
+      pond: 0,
+      road: 1,
+      ruin: 0,
+      rocks: 8,
+      tufts: 1.0,
+      mud: 1,
+      fog: '#9ca09e',
+      fit: napFit,
+      blurb: 'MONT-SAINT-JEAN, 18 JUNE 1815. MUDDY SLOPES, HEDGE-LINED FARMS, CAVALRY CHARGES, AND DESPERATE SQUARES.',
+    },
+  };
+
+  for (const [k, def] of Object.entries(defs)) {
+    if (!maps[k]) maps[k] = def;
+  }
+}
+
+function polishGrandeArmee(M) {
+  const ga = M.wt && M.wt.grandearmee;
+  if (!ga || !Array.isArray(ga.units)) return;
+  for (const u of ga.units) {
+    if (u && u.key === 'garde' && u.pal) {
+      u.pal.trim = '#e6c25a';
+    }
+  }
+}
+
+export function initArtilleryAndMaps(M, registry) {
+  // Configure native canister shot hook dynamically
+  const syncCanisterGlobals = () => {
+    const on = cfg.enabled && cfg.canisterAndBrutalArtillery;
+    window.__smmCanisterPellets = on ? 44 : 26;
+    window.__smmCanisterSpread = on ? 0.14 : 0.1;
+  };
+  syncCanisterGlobals();
+
+  if (cfg.historicMapsAndRussia) {
+    registerRussia1812(M);
+    registerHistoricMaps(M);
+  }
+  polishGrandeArmee(M);
+  applyExtraHorseCoats(M);
+
+  // Enhance artillery/canister impacts with brutal anti-war shock, cries, and smoke clouds
+  const Bb = M.Bb;
+  if (Bb && Bb.prototype && typeof Bb.prototype.takeHit === 'function') {
+    const origTakeHit = Bb.prototype.takeHit;
+    Bb.prototype.takeHit = function napBrutalArtilleryTakeHit(att, part, dmg, dx, dz, cut, heavy) {
+      if (
+        cfg.enabled &&
+        cfg.canisterAndBrutalArtillery &&
+        isNapoleonicUnit(this) &&
+        att &&
+        (att.gun || (att.T && att.T.gun)) &&
+        this._via !== 'melee'
+      ) {
+        const isCanister = dmg >= 35 && dmg <= 78 && att.x != null && Math.hypot(this.x - att.x, this.z - att.z) < 60;
+        const mult = isCanister ? 1.28 : 1.18;
+        dmg *= mult;
+        const nx = dx || 0;
+        const nz = dz || 0;
+        if (this.kbx != null) {
+          this.kbx += nx * (isCanister ? 2.4 : 3.2);
+          this.kbz += nz * (isCanister ? 2.4 : 3.2);
+        }
+        if (M.wbe) {
+          M.wbe(this, (isCanister ? 14 : 18) * (cfg.moraleShockScale || 1.15), 'artillery');
+        }
+        if (M.MO && M.jn && M.jn() < 0.35) {
+          M.MO(this.x, (this.y || 0) + 1.0, this.z);
+        }
+        if (bpState.smokeClouds.length < 95 && M.jn && M.jn() < 0.3) {
+          bpState.smokeClouds.push({ x: this.x, z: this.z, t: M.bX ? M.bX.t : 0, r: 7.0 });
+        }
+        if (cfg.russianLabels && M.M3 && M.jn && M.jn() < 0.14) {
+          const cry = this.D && this.D.key === 'russia1812'
+            ? (isCanister ? ['КАРТЕЧЬ!', 'ГОСПОДИ!'] : ['ЯДРО!', 'СОМКНУТЬ СТРОЙ!'])
+            : this.D && this.D.key === 'grandearmee'
+              ? ['MITRAILLE!', 'BOULET!']
+              : ['KARTÄTSCHE!', 'CANISTER!'];
+          M.M3(this, cry, 2);
+        }
+      }
+      return origTakeHit.call(this, att, part, dmg, dx, dz, cut, heavy);
+    };
+  }
+
+  let lastSync = -99;
+  registry.stepHooks.push(() => {
+    const now = M.bX ? M.bX.t : 0;
+    if (now - lastSync > 1.0) {
+      lastSync = now;
+      syncCanisterGlobals();
+      if (isNapoleonicBattle(M) && cfg.extraHorses) {
+        applyExtraHorseCoats(M);
+      }
+    }
+  });
+}

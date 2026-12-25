@@ -98,7 +98,14 @@ export function initBlackPowderAndMorale(M, registry) {
           if (M.MO) M.MO(mw[0], mw[1], mw[2]);
           if (M.tS) M.tS(mw[0], mw[1], mw[2], Math.cos(this.face), Math.sin(this.face));
           if (M.M3 && M.jn() < 0.2) {
-            const msg = this.D && this.D.key === 'grandearmee' ? ['RATE!'] : this.D && this.D.key === 'prussians' ? ['VERSAGER!'] : ['MISFIRE!'];
+            const dk = this.D && this.D.key;
+            const msg = dk === 'russia1812'
+              ? ['ОСЕЧКА!']
+              : dk === 'grandearmee'
+                ? ['RATE!']
+                : dk === 'prussians'
+                  ? ['VERSAGER!']
+                  : ['MISFIRE!'];
             M.M3(this, msg, 1);
           }
           return;
@@ -131,8 +138,25 @@ export function initBlackPowderAndMorale(M, registry) {
           }
         }
         const skillSpread = Math.max(0, (0.82 - skill) * 0.055);
+        // v2.0 Solo-fire accuracy penalty: lone/unformed soldiers fire far less accurately than tight rank volleys
+        let soloSpread = 0;
+        if (cfg.soloAccuracyPenalty && M.ML) {
+          let nearAllies = 0;
+          for (const a of M.ML(this.x, this.z, 3.2)) {
+            if (a !== this && a.team === this.team && a.active && a.active()) {
+              nearAllies++;
+              if (nearAllies >= 2) break;
+            }
+          }
+          if (nearAllies < 2) {
+            soloSpread = 0.036;
+            this._napSoloShot = true;
+          } else {
+            this._napSoloShot = false;
+          }
+        }
         const smoke = targetDist > 38 ? getSmokeAt(this.x, this.z, now) : 0;
-        const hazeSpread = smoke * 0.015 + skillSpread;
+        const hazeSpread = smoke * 0.015 + skillSpread + soloSpread;
         if (hazeSpread > 0) {
           this.act.shot.dx += (M.jn() - 0.5) * hazeSpread;
           this.act.shot.dz += (M.jn() - 0.5) * hazeSpread;
@@ -165,6 +189,9 @@ export function initBlackPowderAndMorale(M, registry) {
       if (!wasShot) return;
 
       this._napShots = (this._napShots || 0) + 1;
+      // Fix Bug #2: Drop aim immediately after firing so reload drill animation plays right away
+      this.aiming = false;
+      this.aimB = Math.min(this.aimB || 0, 0.3);
       // Hard guard: never let black-powder weapons shoot mid-reload or with empty mag!
       if (this.reload > 0) {
         this.aiming = false;
@@ -232,6 +259,9 @@ export function initBlackPowderAndMorale(M, registry) {
         else if (skill >= 0.92) rlMult *= 0.9;
         if (this._napOfficerNear) {
           rlMult *= 0.85;
+        }
+        if (this._napSoloShot && cfg.soloAccuracyPenalty) {
+          rlMult *= 1.12;
         }
         // Formation Perk: Line infantry drills crisp 2/3-rank volley reload
         if (getEffectivePosture(this) === POSTURE.LINE) {
@@ -324,11 +354,14 @@ export function initBlackPowderAndMorale(M, registry) {
             if (M.wbe) M.wbe(ally, 16 * shockScale, 'leader');
             if (!shouted && M.M3) {
               shouted = true;
-              const cry = this.D && this.D.key === 'grandearmee'
-                ? ['SAUVEZ L AIGLE!']
-                : this.D && this.D.key === 'prussians'
-                  ? ['RETTET DIE FAHNE!']
-                  : ['PROTECT THE COLOURS!'];
+              const dk = this.D && this.D.key;
+              const cry = dk === 'russia1812'
+                ? ['СПАСАЙ ЗНАМЯ!']
+                : dk === 'grandearmee'
+                  ? ['SAUVEZ L AIGLE!']
+                  : dk === 'prussians'
+                    ? ['RETTET DIE FAHNE!']
+                    : ['PROTECT THE COLOURS!'];
               M.M3(ally, cry, 3);
             }
           } else if (ally.team !== this.team && ally.active() && ally.mor != null) {
@@ -383,7 +416,12 @@ export function initBlackPowderAndMorale(M, registry) {
             ally.morS = 'rally';
             ally.mor = Math.max(ally.mor, 36);
             ally.morT = 0;
-            if (M.M3) M.M3(ldr, ['RALLY TO THE COLOURS!', 'STAND FIRM!'], 2);
+            if (M.M3) {
+              const rLines = (cfg.russianLabels && ldr.D && ldr.D.key === 'russia1812')
+                ? ['К ЗНАМЕНИ!', 'НЕ ОТСТУПАТЬ!']
+                : ['RALLY TO THE COLOURS!', 'STAND FIRM!'];
+              M.M3(ldr, rLines, 2);
+            }
           } else if (ally.mor < ally.morB) {
             ally.mor = Math.min(ally.morB, ally.mor + 1.2);
           }

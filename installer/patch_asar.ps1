@@ -215,6 +215,12 @@ function Patch-IndexHtml {
   $mEd = Find-NearSym $Text '=112,' 20 20 '([A-Za-z0-9_$]+)=112,([A-Za-z0-9_$]+)=70;' 'map bounds'
   $sym['Ed'] = $mEd.Groups[1].Value
   $sym['cd'] = $mEd.Groups[2].Value
+  # Optional v2.0 auto-detected symbols (maps, musket carry poses, ball spawner, horse coats)
+  try { $sym['maps'] = (Find-NearSym $Text '.field;' 20 10 'let [A-Za-z0-9_$]+=([A-Za-z0-9_$]+)\.field;' 'maps').Groups[1].Value } catch {}
+  try { $sym['Ly'] = (Find-NearSym $Text '{shoulder:{a:-1.42' 20 10 'const ([A-Za-z0-9_$]+)=\{shoulder:\{a:-1\.42' 'musket poses').Groups[1].Value } catch {}
+  try { $sym['spawnBall'] = (Find-NearSym $Text '"ball",o,r,s,' 20 5 '([A-Za-z0-9_$]+)\(t,"ball",o,r,s,' 'spawn ball').Groups[1].Value } catch {}
+  try { $sym['horses'] = (Find-NearSym $Text '{palomino:[' 25 5 'Object\.assign\(([A-Za-z0-9_$]+),\{palomino:\[' 'horse palettes').Groups[1].Value } catch {}
+  try { $sym['horseCoats'] = (Find-NearSym $Text '=["bay","chestnut","black"' 20 5 'const ([A-Za-z0-9_$]+)=\["bay","chestnut","black"' 'horse coats').Groups[1].Value } catch {}
   # PowerShell hashtables ignore case, but the game has both jn and Jn
   foreach ($k in $script:SymbolShapes.Keys) { $sym[($k -creplace '^Jn_upper$','Jn')] = Find-Symbol $Text $k }
 
@@ -223,6 +229,29 @@ function Patch-IndexHtml {
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
   $Text = $Text.Replace($endTarget, $bridge)
   Write-Host ("[OK] Auto-detected game symbols: " + (($sym.Keys | ForEach-Object { "$_=$($sym[$_])" }) -join ' ')) -ForegroundColor Green
+
+  # 2b. Expose window.__smmRefreshArmies so custom factions (Russia 1812) appear in Custom Battle
+  $mArmList = [regex]::Match($Text, '([A-Za-z0-9_$]+)=Object\.keys\(([A-Za-z0-9_$]+)\)\.filter\(([A-Za-z0-9_$]+)\),([A-Za-z0-9_$]+)=\["custom","ancient"')
+  if ($mArmList.Success) {
+    $lArr = $mArmList.Groups[1].Value
+    $lDict = $mArmList.Groups[2].Value
+    $lPred = $mArmList.Groups[3].Value
+    $lEras = $mArmList.Groups[4].Value
+    $armRepl = "${lArr}=Object.keys(${lDict}).filter(${lPred}),_smmRA=(window.__smmRefreshArmies=()=>{${lArr}.length=0;${lArr}.push(...Object.keys(${lDict}).filter(${lPred}))}),${lEras}=[`"custom`",`"ancient`""
+    $Text = $Text.Replace($mArmList.Value, $armRepl)
+    Write-Host "[OK] Hooked Custom Battle army list refresh ($lArr)" -ForegroundColor Green
+  }
+
+  # 2c. Direct canister shot power hook (more pellets & wider brutal spread)
+  $mCan = [regex]::Match($Text, 'for\(let ([A-Za-z0-9_$]+)=0;\1<26;\1\+\+\)\{const \1=([A-Za-z0-9_$]+)\+\.1\*([A-Za-z0-9_$]+)\(-1,1\)')
+  if ($mCan.Success) {
+    $ci = $mCan.Groups[1].Value
+    $ca = $mCan.Groups[2].Value
+    $cr = $mCan.Groups[3].Value
+    $canRepl = "for(let ${ci}=0;${ci}<(window.__smmCanisterPellets||42);${ci}++){const ${ci}=${ca}+(window.__smmCanisterSpread||.14)*${cr}(-1,1)"
+    $Text = $Text.Replace($mCan.Value, $canRepl)
+    Write-Host "[OK] Hooked brutal canister artillery loop" -ForegroundColor Green
+  }
 
   # 3. Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
   $cmdTarget = 'if(["A","B","both"].includes(e))return e'
@@ -332,4 +361,4 @@ Write-Host "[OK] Patched app.asar successfully!" -ForegroundColor Green
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Press F9 or Alt+N in Napoleonic battles for the mod menu." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Press F9 or Alt+N in Napoleonic battles for the v2.0 (1812) menu." -ForegroundColor Cyan

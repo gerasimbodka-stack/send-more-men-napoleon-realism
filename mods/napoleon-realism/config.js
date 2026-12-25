@@ -1,6 +1,6 @@
 // Napoleonic Realism Overhaul — Config & Unit Classification Helpers
 
-const STORAGE_KEY = 'smm-napoleon-realism-v1';
+const STORAGE_KEY = 'smm-napoleon-realism-v2';
 
 export const DEFAULT_CONFIG = {
   enabled: true,
@@ -9,10 +9,15 @@ export const DEFAULT_CONFIG = {
   blackPowderAndWeather: true,
   moraleAndCommand: true,
   cavalryOverhaul: true,
+  canisterAndBrutalArtillery: true,
+  historicMapsAndRussia: true,
+  soloAccuracyPenalty: true,
+  russianLabels: true,
+  extraHorses: true,
   hudEnabled: true,
   showHudPill: false,
-  bayonetLethality: 1.15,
-  moraleShockScale: 1.0,
+  bayonetLethality: 1.25,
+  moraleShockScale: 1.15,
 };
 
 export const cfg = Object.assign({}, DEFAULT_CONFIG, loadConfig());
@@ -39,7 +44,7 @@ export function resetConfig() {
   saveConfig();
 }
 
-export const NAPOLEONIC_ARMY_KEYS = new Set(['grandearmee', 'peninsula', 'prussians']);
+export const NAPOLEONIC_ARMY_KEYS = new Set(['grandearmee', 'peninsula', 'prussians', 'russia1812']);
 
 export function isNapoleonicArmyDef(D) {
   if (!D) return false;
@@ -76,9 +81,10 @@ export function getUnitRole(u) {
   }
   if (u.G && u.G.officer || k === 'officer') return 'officer';
   if (u.banner || u.T.rank === 'standard' || k === 'eagle' || k === 'colours') return 'standard';
-  if (u.T.rank === 'skirm' || k === 'voltigeur' || k === 'rifle' || k === 'jaeger') return 'skirmish';
-  if (k === 'garde' || k === 'highland' || k === 'grenadier') return 'elite';
-  if (k === 'landwehr') return 'militia';
+  if (u.T.rank === 'skirm' || k === 'voltigeur' || k === 'rifle' || k === 'jaeger' || k === 'partisan') return 'skirmish';
+  if (k === 'garde' || k === 'highland' || k === 'grenadier' || k === 'pavlovsk') return 'elite';
+  if (k === 'landwehr' || k === 'opolchenie') return 'militia';
+  if (k === 'cossack') return 'cav_light';
   if (u.weapon === 'bayonet' || k === 'ligne' || k === 'line') return 'line';
   return 'line';
 }
