@@ -29,7 +29,28 @@ export function initBayonetFencing(M, registry) {
       }
       origSolveMusket.call(this);
       if (!cfg.enabled || !cfg.bayonetOverhaul || isPlayerControlled(this)) return;
-      if (this.weapon !== 'bayonet' || !this.mc || this.aimB > 0.25) return;
+      if (!this.mc) return;
+
+      // Fix v2.1 Aim Jitter Bug: Smooth-stabilize weapon pose for distant shooters / partisans while aiming!
+      if ((this.aiming || this.aimB > 0.12) && this.reload <= 0) {
+        if (this._napStableMc) {
+          const damp = 0.28;
+          this.mc.a = this._napStableMc.a + damp * (this.mc.a - this._napStableMc.a);
+          this.mc.gx = this._napStableMc.gx + damp * (this.mc.gx - this._napStableMc.gx);
+          this.mc.gy = this._napStableMc.gy + damp * (this.mc.gy - this._napStableMc.gy);
+          this._napStableMc.a = this.mc.a;
+          this._napStableMc.gx = this.mc.gx;
+          this._napStableMc.gy = this.mc.gy;
+        } else {
+          this._napStableMc = { a: this.mc.a, gx: this.mc.gx, gy: this.mc.gy };
+        }
+        this.mc.two = 1;
+        return;
+      } else {
+        this._napStableMc = null;
+      }
+
+      if (this.weapon !== 'bayonet' || this.aimB > 0.25) return;
       if (this.state !== 'idle' || this.reload > 0) return;
 
       const chargePose = M.Kb && M.Kb.charge;

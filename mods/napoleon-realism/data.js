@@ -170,47 +170,47 @@ export function applyNapoleonicData(M) {
     }
   }
 
-  // 3. Overhaul Black Powder Firearms
+  // 3. Overhaul Black Powder Firearms (realistic isometric survivability — wounds & stagger instead of constant 1-shot kills)
   if (Gt) {
     if (Gt.line) {
       Object.assign(Gt.line, {
-        range: [4, 74],
-        dmg: [52, 80],
+        range: [4, 78],
+        dmg: [26, 48],
         volley: [1.3, 2.0],
         reload: 5.6,
         speed: 112,
-        acc: 0.8,
+        acc: 0.78,
         bp: 1,
         ranks: 1,
       });
     }
     if (Gt.voltige) {
       Object.assign(Gt.voltige, {
-        range: [0, 78],
-        dmg: [50, 76],
-        reload: 5.4,
+        range: [0, 82],
+        dmg: [24, 44],
+        reload: 5.5,
         speed: 115,
-        spread: 0.016,
+        spread: 0.015,
         acc: 0.78,
         bp: 1,
       });
     }
     if (Gt.baker) {
       Object.assign(Gt.baker, {
-        range: [0, 128],
-        dmg: [65, 95],
-        reload: 10.5,
+        range: [0, 132],
+        dmg: [38, 64],
+        reload: 10.2,
         speed: 132,
-        spread: 0.0045,
-        acc: 0.55,
+        spread: 0.004,
+        acc: 0.62,
         bp: 1,
         cut: 0.15,
       });
     }
     if (Gt.flintlock) {
       Object.assign(Gt.flintlock, {
-        range: [2, 26],
-        dmg: [45, 68],
+        range: [2, 28],
+        dmg: [22, 42],
         reload: 9.0,
         speed: 102,
       });

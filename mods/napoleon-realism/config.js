@@ -14,10 +14,15 @@ export const DEFAULT_CONFIG = {
   soloAccuracyPenalty: true,
   russianLabels: true,
   extraHorses: true,
+  realisticMusketWounds: true,
+  cavalryDiamondFormation: true,
+  regroupingAndDoctrines: true,
+  antiWarBrutality: true,
+  largeScaleCompat: true,
   hudEnabled: true,
   showHudPill: false,
   bayonetLethality: 1.25,
-  moraleShockScale: 1.15,
+  moraleShockScale: 1.2,
 };
 
 export const cfg = Object.assign({}, DEFAULT_CONFIG, loadConfig());

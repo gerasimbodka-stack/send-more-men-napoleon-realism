@@ -45,18 +45,32 @@ function resetBattleState(battleN) {
 
 function getShout(teamD, kind) {
   const key = teamD && teamD.key;
+  if (key === 'russia1812') {
+    if (kind === 'square') return ['В КАРЕ! БЕРЕГИСЬ КАВАЛЕРИИ!', 'ШТЫКИ К БОЮ!'];
+    if (kind === 'charge') return ['В ШТЫКИ! УРА!', 'ЗА ОТЕЧЕСТВО! ВПЕРЁД!'];
+    if (kind === 'line') return ['ДЕРЖАТЬ СТРОЙ!', 'НЕ ОТСТУПАТЬ!'];
+    if (kind === 'volley') return ['ПЛИ!', 'ОГОНЬ!'];
+    if (kind === 'regroup') return ['ПЕРЕСТРОИТЬСЯ! К ЗНАМЕНИ!', 'СОБРАТЬСЯ В СТРОЙ!'];
+    if (kind === 'diamond') return ['РОМБОМ НА БАТАРЕЮ!', 'МАРШ-МАРШ!'];
+  }
   if (key === 'grandearmee') {
     if (kind === 'square') return ['FORMEZ LE CARRE!', 'GARE A LA CAVALERIE!', 'EN CARRE!'];
     if (kind === 'charge') return ['A LA BAIONNETTE!', 'PAS DE CHARGE! EN AVANT!', 'VIVE L EMPEREUR!'];
     if (kind === 'line') return ['DEPLOYEZ EN LIGNE!', 'SERREZ LES RANGS!'];
     if (kind === 'volley') return ['JOUE! FEU!', 'FEU DE PELOTON!'];
+    if (kind === 'regroup') return ['RALLIEZ-VOUS! REFORMER!'];
+    if (kind === 'diamond') return ['EN COIN! CHARGEZ!'];
   }
   if (key === 'prussians') {
     if (kind === 'square') return ['KARREE BILDEN!', 'KAVALLERIE! ZUSAMMENSCHLIESSEN!'];
     if (kind === 'charge') return ['MIT DEM BAJONETT!', 'VORWAERTS! HURRA!'];
     if (kind === 'line') return ['IN LINIE AUFSTELLEN!', 'STEHT FEST!'];
     if (kind === 'volley') return ['LEGT AN! FEUER!'];
+    if (kind === 'regroup') return ['SAMMELN! NEU ORDNEN!'];
+    if (kind === 'diamond') return ['KEIL FORMIREN! ATTACKIEREN!'];
   }
+  if (kind === 'regroup') return ['REGROUP TO THE COLOURS!', 'REFORM LINE!'];
+  if (kind === 'diamond') return ['FORM WEDGE! CHARGE THE GUNS!'];
   if (kind === 'square') return ['FORM SQUARE! PREPARE FOR CAVALRY!', 'FIX BAYONETS! FORM SQUARE!'];
   if (kind === 'charge') return ['FIX BAYONETS! CHARGE!', 'GIVE THEM COLD STEEL!'];
   if (kind === 'line') return ['FORM LINE! STEADY!', 'TWO RANKS! STAND FAST!'];
@@ -244,6 +258,40 @@ function moveToSlot(u, slot, maxSpd) {
   return u.seek(slot.x, slot.z, maxSpd * u.spd, slot.face);
 }
 
+function assignDiamondSlots(units, ax, az, targetX, targetZ) {
+  const n = units.length;
+  if (n < 3) return;
+  const dx = targetX - ax;
+  const dz = targetZ - az;
+  const dist = Math.hypot(dx, dz) || 1;
+  const fx = dx / dist;
+  const fz = dz / dist;
+  const rx = -fz;
+  const rz = fx;
+  const face = Math.atan2(fz, fx);
+  const sorted = units.slice().sort((a, b) => a.id - b.id);
+  // Geometric diamond / wedge: expands to widest waist, then tapers behind
+  const halfRows = Math.max(1, Math.ceil(Math.sqrt(n)));
+  let idx = 0;
+  let row = 0;
+  while (idx < n) {
+    const rowWidth = row <= halfRows ? Math.min(n - idx, row + 1) : Math.min(n - idx, Math.max(1, 2 * halfRows - row + 1));
+    const fwd = -row * 2.1;
+    for (let j = 0; j < rowWidth; j++) {
+      const lat = (j - (rowWidth - 1) / 2) * 1.95;
+      tacState.unitSlot.set(sorted[idx], {
+        x: ax + fx * fwd + rx * lat,
+        z: az + fz * fwd + rz * lat,
+        face,
+        posture: 'diamond',
+        rank: row,
+      });
+      idx++;
+    }
+    row++;
+  }
+}
+
 function findNearestThreat(M, u, maxR) {
   let best = null;
   let bestD = maxR;
@@ -337,7 +385,8 @@ export function initFormationsAndTactics(M, registry) {
             u.pinned ||
             u.volleyDelay >= 0 ||
             u.napCharging ||
-            u.morS === 'broken'
+            u.morS === 'broken' ||
+            getUnitRole(u) === 'skirmish'
           ) {
             continue;
           }
@@ -380,8 +429,9 @@ export function initFormationsAndTactics(M, registry) {
       }
     }
 
-    // B) Per-Regiment Square Detection & Telemetry (every 0.25s)
-    if (now - tacState.lastTick < 0.25) return;
+    // B) Per-Regiment Square Detection, Cavalry Diamond & 1812 Multi-Phase Doctrines (adaptive throttling for 10,000-unit compatibility!)
+    const tickInterval = cfg.largeScaleCompat && Sb.length > 1500 ? 0.85 : (cfg.largeScaleCompat && Sb.length > 600 ? 0.5 : 0.25);
+    if (now - tacState.lastTick < tickInterval) return;
     tacState.lastTick = now;
 
     const byTeam = new Map();
@@ -513,6 +563,42 @@ export function initFormationsAndTactics(M, registry) {
             shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'square', 5);
           }
           nextPosture = POSTURE.SQUARE;
+        } else if (cfg.regroupingAndDoctrines && bUnits.length >= 6) {
+          // v2.1 Regrouping & Diverse 1812 Army Doctrines
+          const bodyMor = bUnits.reduce((s, u) => s + (u.mor ?? 100), 0) / bUnits.length;
+          const armyKey = A.D && A.D.key;
+          if ((bodyMor < 42 || prev.cohesion < 0.45) && minEnemyDist > 12) {
+            // Regroup around surviving standard / officer
+            const ldr = bUnits.find(u => getUnitRole(u) === 'standard' || getUnitRole(u) === 'officer') || rep;
+            prev.anchorX = ldr.x - A.f * 4;
+            prev.anchorZ = ldr.z;
+            if (prev.posture !== POSTURE.LINE) shoutOnce(M, ldr, A.D, 'regroup', 12);
+            nextPosture = POSTURE.LINE;
+          } else if (armyKey === 'grandearmee') {
+            // L'Ordre Mixte: advance in column -> deploy line at ~52m -> charge with bayonets at <28m!
+            if (minEnemyDist > 52) nextPosture = POSTURE.COLUMN;
+            else if (minEnemyDist > 26) {
+              if (prev.posture === POSTURE.COLUMN) shoutOnce(M, rep, A.D, 'line', 9);
+              nextPosture = POSTURE.LINE;
+            } else if (bodyMor > 52) {
+              if (prev.posture !== POSTURE.CHARGE) shoutOnce(M, rep, A.D, 'charge', 9);
+              nextPosture = POSTURE.CHARGE;
+            }
+          } else if (armyKey === 'russia1812') {
+            // Elastic defense & fierce bayonet counter-attack when weakened foes close in
+            if (minEnemyDist < 24 && bodyMor > 56) {
+              if (prev.posture !== POSTURE.CHARGE) shoutOnce(M, rep, A.D, 'charge', 10);
+              nextPosture = POSTURE.CHARGE;
+            } else if (minEnemyDist < 72) {
+              nextPosture = POSTURE.LINE;
+            }
+          } else if (armyKey === 'peninsula') {
+            // Thin Red Line: steady 2-rank musketry, refuse blind suicide charges
+            if (minEnemyDist < 78) nextPosture = POSTURE.LINE;
+          } else if (armyKey === 'prussians') {
+            if (minEnemyDist > 48) nextPosture = POSTURE.COLUMN;
+            else if (minEnemyDist < 28 && bodyMor > 54) nextPosture = POSTURE.CHARGE;
+          }
         }
 
         // Only compute custom slots when in SQUARE or explicit HUD override (otherwise vanilla handles Line/Column/Cover/AI General!)
@@ -567,6 +653,36 @@ export function initFormationsAndTactics(M, registry) {
         if (nextPosture === POSTURE.SQUARE) teamDominantPosture = POSTURE.SQUARE;
       }
 
+      // v2.1 Cavalry Diamond / Wedge Formation (charge redoubts & flanks in geometric diamond instead of a mob!)
+      if (cfg.cavalryDiamondFormation) {
+        const cavUnits = teamUnits.filter(u => isCavalry(u) && isNapoleonicUnit(u) && u.morS !== 'broken');
+        if (cavUnits.length >= 4 && oppUnits.length > 0) {
+          let cx = 0, cz = 0;
+          for (const c of cavUnits) { cx += c.x; cz += c.z; }
+          cx /= cavUnits.length; cz /= cavUnits.length;
+          // Prefer enemy artillery / redoubts as diamond target, otherwise nearest enemy
+          let tgt = null, bestScore = 1e9;
+          for (const e of oppUnits) {
+            const d = dist2D(cx, cz, e.x, e.z);
+            const score = (e.gun || (e.T && e.T.gun)) ? d * 0.65 : d;
+            if (score < bestScore) { bestScore = score; tgt = e; }
+          }
+          if (tgt && dist2D(cx, cz, tgt.x, tgt.z) > 10) {
+            assignDiamondSlots(cavUnits, cx, cz, tgt.x, tgt.z);
+            for (const c of cavUnits) c._napInDiamond = true;
+            if (now - (tacState._lastDiamShout || -99) > 14) {
+              tacState._lastDiamShout = now;
+              shoutOnce(M, cavUnits[0], A.D, 'diamond', 14);
+            }
+          } else {
+            for (const c of cavUnits) {
+              c._napInDiamond = false;
+              tacState.unitSlot.delete(c);
+            }
+          }
+        }
+      }
+
       tacState.teams[teamId] = {
         posture: teamDominantPosture,
         anchorX: teamCx,
@@ -605,7 +721,19 @@ export function initFormationsAndTactics(M, registry) {
         }
 
         const role = getUnitRole(this);
-        if (role === 'artillery' || role.startsWith('cav_')) {
+        if (role === 'artillery') {
+          return origAi.call(this, dt);
+        }
+        // v2.1 Cavalry Diamond movement: hold wedge formation until closing within 9m of target
+        if (role.startsWith('cav_')) {
+          if (cfg.cavalryDiamondFormation && this._napInDiamond) {
+            const dSlot = tacState.unitSlot.get(this);
+            const dThreat = findNearestThreat(M, this, 9.5);
+            if (dSlot && !dThreat) {
+              const mv = moveToSlot(this, dSlot, 3.6);
+              if (mv) return mv;
+            }
+          }
           return origAi.call(this, dt);
         }
 

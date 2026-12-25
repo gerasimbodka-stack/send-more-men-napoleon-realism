@@ -131,10 +131,14 @@ export function initBlackPowderAndMorale(M, registry) {
             const px = this.target.x + tvx * leadT - this.x;
             const pz = this.target.z + tvz * leadT - this.z;
             const pd = Math.hypot(px, pz) || 1;
-            // Blend lead direction cleanly while preserving slight natural dispersion
+            // Blend lead direction cleanly while preserving slight natural dispersion (NO harsh snap on distant skirmishers!)
             this.act.shot.dx = this.act.shot.dx * 0.2 + (px / pd) * 0.8;
             this.act.shot.dz = this.act.shot.dz * 0.2 + (pz / pd) * 0.8;
-            this.face = Math.atan2(this.act.shot.dz, this.act.shot.dx);
+            const wantFace = Math.atan2(this.act.shot.dz, this.act.shot.dx);
+            let diff = wantFace - (this.face || 0);
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            this.face = (this.face || 0) + diff * (getUnitRole(this) === 'skirmish' && targetDist > 30 ? 0.35 : 0.75);
           }
         }
         const skillSpread = Math.max(0, (0.82 - skill) * 0.055);
@@ -277,7 +281,52 @@ export function initBlackPowderAndMorale(M, registry) {
   if (typeof origTakeHit === 'function') {
     Bb.prototype.takeHit = function napCombinedArmsTakeHit(att, part, dmg, dx, dz, cut, heavy) {
       if (!cfg.enabled || !isNapoleonicUnit(this)) {
-        return origTakeHit.call(this, att, part, dmg, dx, dz, cut, heavy);
+        // v2.1 Cavalry Diamond / Wedge frontal fire deflection (breaks through direct fire toward redoubts!)
+      if (cfg.cavalryDiamondFormation && this._napInDiamond && isCavalry(this) && att && this._via !== 'melee' && dmg < 90) {
+        if (M.sL && M.sL(att, this) === 'front') {
+          dmg *= 0.65;
+        }
+      }
+
+      // v2.1 Realistic Musket Wounds & Anti-War Brutality (non-lethal musket hits leave wounds, limps & cries)
+      if (
+        cfg.realisticMusketWounds &&
+        att &&
+        att.rng &&
+        att.rng.bp &&
+        this._via !== 'melee' &&
+        part !== 'head' &&
+        dmg < 72
+      ) {
+        const dAtt = dist2D(this.x, this.z, att.x, att.z);
+        if (dAtt > 32) dmg *= 0.78;
+        else if (dAtt > 18) dmg *= 0.9;
+        if (this.hp - dmg > 0 && this.hp - dmg < this.maxHp * 0.72) {
+          if (!this._napWounded) {
+            this._napWounded = 1;
+            if (typeof this.spd === 'number') this.spd *= 0.74;
+          }
+          if (typeof this.stagger === 'function' && M.jn && M.jn() < 0.38) {
+            this.stagger(0.32);
+          }
+          if (cfg.antiWarBrutality && M.M3 && M.jn && M.jn() < 0.22) {
+            const dk = this.D && this.D.key;
+            const wLines = dk === 'russia1812'
+              ? ['Я РАНЕН!', 'ПЕРЕВЯЖИТЕ!', 'О, БОЖЕ…', 'МАМА…', 'ЗА ЧТО?!']
+              : dk === 'grandearmee'
+                ? ['JE SUIS BLESSÉ!', 'MAMAN…', 'AIDEZ-MOI!']
+                : dk === 'prussians'
+                  ? ['VERWUNDET!', 'MEIN GOTT!']
+                  : ['I AM HIT!', 'MEDIC!', 'GOD HELP ME…'];
+            M.M3(this, wLines, 2);
+          }
+          if (cfg.antiWarBrutality && M.wbe) {
+            M.wbe(this, 6 * (cfg.moraleShockScale || 1.2), 'wound');
+          }
+        }
+      }
+
+      return origTakeHit.call(this, att, part, dmg, dx, dz, cut, heavy);
       }
 
       const role = getUnitRole(this);
@@ -301,6 +350,51 @@ export function initBlackPowderAndMorale(M, registry) {
         dmg *= posture === POSTURE.SQUARE ? 1.32 : 1.18;
         if (cfg.moraleAndCommand && M.wbe) {
           M.wbe(this, 8 * (cfg.moraleShockScale || 1.0), 'artillery');
+        }
+      }
+
+      // v2.1 Cavalry Diamond / Wedge frontal fire deflection (breaks through direct fire toward redoubts!)
+      if (cfg.cavalryDiamondFormation && this._napInDiamond && isCavalry(this) && att && this._via !== 'melee' && dmg < 90) {
+        if (M.sL && M.sL(att, this) === 'front') {
+          dmg *= 0.65;
+        }
+      }
+
+      // v2.1 Realistic Musket Wounds & Anti-War Brutality (non-lethal musket hits leave wounds, limps & cries)
+      if (
+        cfg.realisticMusketWounds &&
+        att &&
+        att.rng &&
+        att.rng.bp &&
+        this._via !== 'melee' &&
+        part !== 'head' &&
+        dmg < 72
+      ) {
+        const dAtt = dist2D(this.x, this.z, att.x, att.z);
+        if (dAtt > 32) dmg *= 0.78;
+        else if (dAtt > 18) dmg *= 0.9;
+        if (this.hp - dmg > 0 && this.hp - dmg < this.maxHp * 0.72) {
+          if (!this._napWounded) {
+            this._napWounded = 1;
+            if (typeof this.spd === 'number') this.spd *= 0.74;
+          }
+          if (typeof this.stagger === 'function' && M.jn && M.jn() < 0.38) {
+            this.stagger(0.32);
+          }
+          if (cfg.antiWarBrutality && M.M3 && M.jn && M.jn() < 0.22) {
+            const dk = this.D && this.D.key;
+            const wLines = dk === 'russia1812'
+              ? ['Я РАНЕН!', 'ПЕРЕВЯЖИТЕ!', 'О, БОЖЕ…', 'МАМА…', 'ЗА ЧТО?!']
+              : dk === 'grandearmee'
+                ? ['JE SUIS BLESSÉ!', 'MAMAN…', 'AIDEZ-MOI!']
+                : dk === 'prussians'
+                  ? ['VERWUNDET!', 'MEIN GOTT!']
+                  : ['I AM HIT!', 'MEDIC!', 'GOD HELP ME…'];
+            M.M3(this, wLines, 2);
+          }
+          if (cfg.antiWarBrutality && M.wbe) {
+            M.wbe(this, 6 * (cfg.moraleShockScale || 1.2), 'wound');
+          }
         }
       }
 
