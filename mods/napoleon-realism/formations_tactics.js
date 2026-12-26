@@ -1,4 +1,4 @@
-// Napoleonic Realism Overhaul — Non-Intrusive Formations, Anti-Cavalry Square & 2-Rank Bayonet Wall
+// Napoleonic Realism Overhaul v3.0 — Battalion Platoons, Synchronized Volleys, Skirmish Screen, 1812 Doctrines & Split Cavalry AI
 import {
   cfg,
   isNapoleonicUnit,
@@ -9,6 +9,7 @@ import {
   dist2D,
   isPlayerControlled,
 } from './config.js';
+import { spawnBattleSmoke } from './blackpowder_morale.js';
 
 export const POSTURE = {
   AUTO: 'auto',
@@ -29,6 +30,7 @@ export const tacState = {
   teamOverride: {},
   unitSlot: new WeakMap(),
   unitPosture: new WeakMap(),
+  platoonsAssigned: false,
 };
 
 function resetBattleState(battleN) {
@@ -41,6 +43,8 @@ function resetBattleState(battleN) {
   tacState.groupOverrides = new WeakMap();
   tacState.unitSlot = new WeakMap();
   tacState.unitPosture = new WeakMap();
+  tacState._detVolleyWait = new Map();
+  tacState.platoonsAssigned = false;
 }
 
 function getShout(teamD, kind) {
@@ -49,30 +53,34 @@ function getShout(teamD, kind) {
     if (kind === 'square') return ['В КАРЕ! БЕРЕГИСЬ КАВАЛЕРИИ!', 'ШТЫКИ К БОЮ!'];
     if (kind === 'charge') return ['В ШТЫКИ! УРА!', 'ЗА ОТЕЧЕСТВО! ВПЕРЁД!'];
     if (kind === 'line') return ['ДЕРЖАТЬ СТРОЙ!', 'НЕ ОТСТУПАТЬ!'];
-    if (kind === 'volley') return ['ПЛИ!', 'ОГОНЬ!'];
+    if (kind === 'volley') return ['ПЛИ!', 'БАТАЛЬОН, ОГОНЬ!'];
     if (kind === 'regroup') return ['ПЕРЕСТРОИТЬСЯ! К ЗНАМЕНИ!', 'СОБРАТЬСЯ В СТРОЙ!'];
     if (kind === 'diamond') return ['РОМБОМ НА БАТАРЕЮ!', 'МАРШ-МАРШ!'];
+    if (kind === 'flank') return ['В ОБХОД! НА ПУШКИ!', 'ЗАХОДИ С ФЛАНГА!'];
   }
   if (key === 'grandearmee') {
-    if (kind === 'square') return ['FORMEZ LE CARRE!', 'GARE A LA CAVALERIE!', 'EN CARRE!'];
-    if (kind === 'charge') return ['A LA BAIONNETTE!', 'PAS DE CHARGE! EN AVANT!', 'VIVE L EMPEREUR!'];
-    if (kind === 'line') return ['DEPLOYEZ EN LIGNE!', 'SERREZ LES RANGS!'];
-    if (kind === 'volley') return ['JOUE! FEU!', 'FEU DE PELOTON!'];
+    if (kind === 'square') return ['FORMEZ LE CARRÉ!', 'GARE À LA CAVALERIE!'];
+    if (kind === 'charge') return ['À LA BAÏONNETTE!', 'PAS DE CHARGE! EN AVANT!'];
+    if (kind === 'line') return ['DÉPLOYEZ EN LIGNE!', 'SERREZ LES RANGS!'];
+    if (kind === 'volley') return ['EN JOUE! FEU!', 'FEU DE PELOTON!'];
     if (kind === 'regroup') return ['RALLIEZ-VOUS! REFORMER!'];
     if (kind === 'diamond') return ['EN COIN! CHARGEZ!'];
+    if (kind === 'flank') return ['SUR LE FLANC! CHARGEZ!'];
   }
   if (key === 'prussians') {
-    if (kind === 'square') return ['KARREE BILDEN!', 'KAVALLERIE! ZUSAMMENSCHLIESSEN!'];
-    if (kind === 'charge') return ['MIT DEM BAJONETT!', 'VORWAERTS! HURRA!'];
+    if (kind === 'square') return ['KARREE BILDEN!', 'KAVALLERIE!'];
+    if (kind === 'charge') return ['MIT DEM BAJONETT!', 'VORWÄRTS! HURRA!'];
     if (kind === 'line') return ['IN LINIE AUFSTELLEN!', 'STEHT FEST!'];
     if (kind === 'volley') return ['LEGT AN! FEUER!'];
     if (kind === 'regroup') return ['SAMMELN! NEU ORDNEN!'];
     if (kind === 'diamond') return ['KEIL FORMIREN! ATTACKIEREN!'];
+    if (kind === 'flank') return ['IN DIE FLANKE! MARSCH!'];
   }
   if (kind === 'regroup') return ['REGROUP TO THE COLOURS!', 'REFORM LINE!'];
   if (kind === 'diamond') return ['FORM WEDGE! CHARGE THE GUNS!'];
-  if (kind === 'square') return ['FORM SQUARE! PREPARE FOR CAVALRY!', 'FIX BAYONETS! FORM SQUARE!'];
-  if (kind === 'charge') return ['FIX BAYONETS! CHARGE!', 'GIVE THEM COLD STEEL!'];
+  if (kind === 'flank') return ['SWEEP THE FLANK!'];
+  if (kind === 'square') return ['FORM SQUARE! PREPARE FOR CAVALRY!'];
+  if (kind === 'charge') return ['FIX BAYONETS! CHARGE!'];
   if (kind === 'line') return ['FORM LINE! STEADY!', 'TWO RANKS! STAND FAST!'];
   if (kind === 'volley') return ['MAKE READY! PRESENT! FIRE!'];
   return ['STEADY!'];
@@ -120,7 +128,69 @@ export function getEffectivePosture(u) {
   return POSTURE.AUTO;
 }
 
-function assignSquareSlots(units, cx, cz, teamF) {
+function assignHistoricalPlatoons(M) {
+  const Sb = M.Sb || [];
+  const buckets = new Map();
+  for (const u of Sb) {
+    if (!u || !u.active() || !isNapoleonicUnit(u)) continue;
+    const role = getUnitRole(u);
+    if (u.gun || u.T.mount || u.T.vehicle || role === 'skirmish' || role === 'crew') continue;
+    if (role === 'officer' || role === 'standard') continue;
+    const tKey = (u.T && u.T.key) || 'line';
+    const bKey = `${u.team}_${tKey}`;
+    if (!buckets.has(bKey)) buckets.set(bKey, []);
+    buckets.get(bKey).push(u);
+  }
+
+  for (const [bKey, arr] of buckets) {
+    arr.sort((a, b) => a.z - b.z || a.x - b.x || a.id - b.id);
+    // Target ~14 men per historical platoon/detachment (min 1, scales smoothly for 10,000-unit battles)
+    const platSize = arr.length > 180 ? 22 : 14;
+    const numPlats = Math.max(1, Math.round(arr.length / platSize));
+    const perPlat = Math.ceil(arr.length / numPlats);
+    for (let i = 0; i < arr.length; i++) {
+      const pIdx = Math.floor(i / perPlat);
+      arr[i]._napDetKey = `${bKey}_p${pIdx}`;
+    }
+  }
+
+  // Attach Officers & Standards to nearest friendly platoon so they march & reform with them
+  for (const u of Sb) {
+    if (!u || !u.active() || !isNapoleonicUnit(u)) continue;
+    const role = getUnitRole(u);
+    if (role !== 'officer' && role !== 'standard') continue;
+    let bestDet = null;
+    let bestD = 1e9;
+    for (const a of M.ML(u.x, u.z, 40)) {
+      if (a.team === u.team && a._napDetKey && a.active()) {
+        const d = dist2D(u.x, u.z, a.x, a.z);
+        if (d < bestD) { bestD = d; bestDet = a._napDetKey; }
+      }
+    }
+    if (bestDet) u._napDetKey = bestDet;
+  }
+  tacState.platoonsAssigned = true;
+}
+
+function getBodyKey(u) {
+  if (u.cmdG) return `cmd_${u.team}_${u.cmdG.id}`;
+  if (u.genG) return `gen_${u.team}_${u.genG.id}`;
+  if (u.slot && u.slot.g) return `slot_${u.team}_${u.slot.g}`;
+  if (u._napDetKey) return u._napDetKey;
+  const tKey = (u.T && u.T.key) || 'line';
+  return `team_${u.team}_${tKey}_${(u.id || 0) & 1}`;
+}
+
+function clampToMap(M, x, z, margin = 8) {
+  const maxX = Math.max(30, (M.Ed || 112) - margin);
+  const maxZ = Math.max(25, (M.cd || 70) - margin);
+  return [
+    Math.max(-maxX, Math.min(maxX, x)),
+    Math.max(-maxZ, Math.min(maxZ, z)),
+  ];
+}
+
+function assignSquareSlots(M, units, cx, cz, teamF) {
   const n = units.length;
   if (!n) return;
   const sorted = units.slice().sort((a, b) => a.id - b.id);
@@ -155,7 +225,8 @@ function assignSquareSlots(units, cx, cz, teamF) {
       sz = cz - ringHalf;
       face = -Math.PI / 2;
     }
-    return { x: sx, z: sz, face, posture: POSTURE.SQUARE, isOuter, rank };
+    const [cxp, czp] = clampToMap(M, sx, sz, 6);
+    return { x: cxp, z: czp, face, posture: POSTURE.SQUARE, isOuter, rank };
   };
 
   for (let i = 0; i < outerCount; i++) {
@@ -170,7 +241,7 @@ function assignSquareSlots(units, cx, cz, teamF) {
   }
 }
 
-function assignColumnSlots(units, ax, az, targetX, targetZ, posture = POSTURE.COLUMN) {
+function assignColumnSlots(M, units, ax, az, targetX, targetZ, posture = POSTURE.COLUMN) {
   const n = units.length;
   if (!n) return;
   const dx = targetX - ax;
@@ -182,9 +253,9 @@ function assignColumnSlots(units, ax, az, targetX, targetZ, posture = POSTURE.CO
   const rz = fx;
   const face = Math.atan2(fz, fx);
 
-  const files = Math.min(10, Math.max(5, Math.ceil(n / 4)));
-  const fileSp = 1.48;
-  const rankSp = 1.56;
+  const files = Math.min(8, Math.max(4, Math.ceil(n / 3)));
+  const fileSp = 1.46;
+  const rankSp = 1.54;
   const sorted = units.slice().sort((a, b) => a.id - b.id);
 
   for (let i = 0; i < sorted.length; i++) {
@@ -193,17 +264,12 @@ function assignColumnSlots(units, ax, az, targetX, targetZ, posture = POSTURE.CO
     const countInRank = Math.min(files, n - rank * files);
     const lat = (file - (countInRank - 1) / 2) * fileSp;
     const fwd = -rank * rankSp;
-    tacState.unitSlot.set(sorted[i], {
-      x: ax + fx * fwd + rx * lat,
-      z: az + fz * fwd + rz * lat,
-      face,
-      posture,
-      rank,
-    });
+    const [cxp, czp] = clampToMap(M, ax + fx * fwd + rx * lat, az + fz * fwd + rz * lat, 6);
+    tacState.unitSlot.set(sorted[i], { x: cxp, z: czp, face, posture, rank });
   }
 }
 
-function assignLineSlots(units, ax, az, targetX, targetZ, ranksCount, posture = POSTURE.LINE) {
+function assignLineSlots(M, units, ax, az, targetX, targetZ, ranksCount, posture = POSTURE.LINE) {
   const n = units.length;
   if (!n) return;
   const dx = targetX - ax;
@@ -217,7 +283,7 @@ function assignLineSlots(units, ax, az, targetX, targetZ, ranksCount, posture = 
 
   const ranks = Math.max(2, Math.min(3, ranksCount || 2));
   const files = Math.max(1, Math.ceil(n / ranks));
-  const fileSp = 1.48;
+  const fileSp = 1.46;
   const rankSp = 1.58;
 
   const sorted = units.slice().sort((a, b) => {
@@ -235,27 +301,10 @@ function assignLineSlots(units, ax, az, targetX, targetZ, ranksCount, posture = 
     const fwd = -rank * rankSp;
     for (let file = 0; file < countInRank; file++) {
       const lat = (file - (countInRank - 1) / 2) * fileSp;
-      tacState.unitSlot.set(rankSlice[file], {
-        x: ax + fx * fwd + rx * lat,
-        z: az + fz * fwd + rz * lat,
-        face,
-        posture,
-        rank,
-      });
+      const [cxp, czp] = clampToMap(M, ax + fx * fwd + rx * lat, az + fz * fwd + rz * lat, 6);
+      tacState.unitSlot.set(rankSlice[file], { x: cxp, z: czp, face, posture, rank });
     }
   }
-}
-
-function moveToSlot(u, slot, maxSpd) {
-  const dx = slot.x - u.x;
-  const dz = slot.z - u.z;
-  const d = Math.hypot(dx, dz);
-  if (d <= 0.28) return null;
-  if (d < 2.2) {
-    const spd = Math.min(maxSpd, 0.9 + d * 1.9) * u.spd;
-    return u.ret((dx / d) * spd, (dz / d) * spd, slot.face);
-  }
-  return u.seek(slot.x, slot.z, maxSpd * u.spd, slot.face);
 }
 
 function assignDiamondSlots(M, units, ax, az, targetX, targetZ) {
@@ -270,11 +319,9 @@ function assignDiamondSlots(M, units, ax, az, targetX, targetZ) {
   const rz = fx;
   const face = Math.atan2(fz, fx);
   const sorted = units.slice().sort((a, b) => a.id - b.id);
-  // Advance diamond tip FORWARD toward the enemy (never behind the riders' own centroid!)
-  const lead = Math.min(26, Math.max(8, dist * 0.48));
+  const lead = Math.min(24, Math.max(7, dist * 0.44));
   const halfRows = Math.max(1, Math.ceil(Math.sqrt(n)));
-  const maxX = Math.max(30, (M.Ed || 112) - 8);
-  const maxZ = Math.max(25, (M.cd || 70) - 8);
+
   let idx = 0;
   let row = 0;
   while (idx < n) {
@@ -282,19 +329,24 @@ function assignDiamondSlots(M, units, ax, az, targetX, targetZ) {
     const fwd = lead - row * 2.15;
     for (let j = 0; j < rowWidth; j++) {
       const lat = (j - (rowWidth - 1) / 2) * 1.95;
-      const sx = Math.max(-maxX, Math.min(maxX, ax + fx * fwd + rx * lat));
-      const sz = Math.max(-maxZ, Math.min(maxZ, az + fz * fwd + rz * lat));
-      tacState.unitSlot.set(sorted[idx], {
-        x: sx,
-        z: sz,
-        face,
-        posture: 'diamond',
-        rank: row,
-      });
+      const [sx, sz] = clampToMap(M, ax + fx * fwd + rx * lat, az + fz * fwd + rz * lat, 8);
+      tacState.unitSlot.set(sorted[idx], { x: sx, z: sz, face, posture: 'diamond', rank: row });
       idx++;
     }
     row++;
   }
+}
+
+function moveToSlot(u, slot, maxSpd) {
+  const dx = slot.x - u.x;
+  const dz = slot.z - u.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= 0.32) return null;
+  if (d < 2.2) {
+    const spd = Math.min(maxSpd, 0.95 + d * 1.85) * u.spd;
+    return u.ret((dx / d) * spd, (dz / d) * spd, slot.face);
+  }
+  return u.seek(slot.x, slot.z, maxSpd * u.spd, slot.face);
 }
 
 function findNearestThreat(M, u, maxR) {
@@ -325,7 +377,7 @@ function analyzeRankContext(M, u, threat) {
     const fwd = (dx * cosF + dz * sinF) / (d || 1);
     const lat = Math.abs(-dx * sinF + dz * cosF);
 
-    if (fwd > 0.3 && d >= 0.45 && d <= 2.1 && lat < 1.4 && d < frontAllyD) {
+    if (fwd > 0.3 && d >= 0.45 && d <= 2.15 && lat < 1.4 && d < frontAllyD) {
       frontAlly = a;
       frontAllyD = d;
     }
@@ -335,21 +387,7 @@ function analyzeRankContext(M, u, threat) {
   return { frontAlly, frontEngaged };
 }
 
-function getBodyKey(u) {
-  if (u.cmdG) return `cmd_${u.team}_${u.cmdG.id}`;
-  if (u.genG) return `gen_${u.team}_${u.genG.id}`;
-  if (u.slot && u.slot.g) return `slot_${u.team}_${u.slot.g}`;
-  // v2.2 Split army automatically into distinct historical detachments / platoons (отделения) instead of one giant blob!
-  const role = getUnitRole(u);
-  const tKey = (u.T && u.T.key) || 'line';
-  const platoonIdx = u._napPlatoon != null ? u._napPlatoon : ((u.id || 0) & 1);
-  if (role === 'elite') return `team_${u.team}_elite_${tKey}`;
-  if (role === 'militia') return `team_${u.team}_mil_${platoonIdx}`;
-  return `team_${u.team}_${tKey}_${platoonIdx}`;
-}
-
 export function initFormationsAndTactics(M, registry) {
-  // 1. Per-tick Non-Intrusive Director: Auto-Square vs Cavalry + Manual HUD Overrides + Stationary Rank Volley Assist
   registry.stepHooks.push(dt => {
     if (!cfg.enabled || !cfg.formationsAndTactics) return;
     if (!M.bX || M.bX.n !== tacState.battleN) {
@@ -358,25 +396,30 @@ export function initFormationsAndTactics(M, registry) {
     if (M.bX.phase !== 'fight') return;
     if (!isNapoleonicBattle(M)) return;
 
+    if (!tacState.platoonsAssigned) {
+      assignHistoricalPlatoons(M);
+    }
+
     const now = M.bX.t;
     const Sb = M.Sb || [];
     const ub = M.ub || [];
 
-    // Advance explicit HUD-ordered Column/Charge anchors smoothly
+    // Advance battalion anchors smoothly when marching in Column, Charge, OR closing into musket range in Line!
     for (const bs of tacState.bodies.values()) {
-      if (!bs || bs.cohesion < 0.5 || !bs.moveTarget || bs.distToMoveTarget <= 2.5) continue;
-      if (bs.posture === POSTURE.COLUMN || bs.posture === POSTURE.CHARGE) {
+      if (!bs || bs.cohesion < 0.45 || !bs.moveTarget || bs.distToMoveTarget <= 2.5) continue;
+      if (bs.posture === POSTURE.COLUMN || bs.posture === POSTURE.CHARGE || (bs.posture === POSTURE.LINE && bs.shouldAdvance)) {
         const dx = bs.moveTarget.x - bs.anchorX;
         const dz = bs.moveTarget.z - bs.anchorZ;
         const d = Math.hypot(dx, dz) || 1;
-        const stepSpeed = (bs.posture === POSTURE.CHARGE ? 2.9 : 1.9) * dt;
-        bs.anchorX += (dx / d) * stepSpeed;
-        bs.anchorZ += (dz / d) * stepSpeed;
+        const stepSpeed = (bs.posture === POSTURE.CHARGE ? 3.1 : bs.posture === POSTURE.COLUMN ? 2.15 : 1.7) * dt;
+        const [nx, nz] = clampToMap(M, bs.anchorX + (dx / d) * stepSpeed, bs.anchorZ + (dz / d) * stepSpeed, 8);
+        bs.anchorX = nx;
+        bs.anchorZ = nz;
       }
     }
 
-    // A) True Detachment-Level Synchronized Volley Director (общий залп отделения!)
-    if (now - tacState.lastVolleyTick >= 0.25) {
+    // A) Synchronized Platoon / Battalion Volley Director (общие залпы отделений!)
+    if (now - tacState.lastVolleyTick >= 0.22) {
       tacState.lastVolleyTick = now;
       const detReady = new Map();
       const detTotal = new Map();
@@ -407,28 +450,28 @@ export function initFormationsAndTactics(M, registry) {
           u.volleyDelay < 0 &&
           u.canShoot &&
           u.canShoot() &&
-          Math.hypot(u.vx3 || 0, u.vz3 || 0) <= 1.25
+          Math.hypot(u.vx3 || 0, u.vz3 || 0) <= 1.35
         ) {
           if (!detReady.has(bk)) detReady.set(bk, []);
           detReady.get(bk).push(u);
         }
       }
 
-      if (!tacState._detVolleyWait) tacState._detVolleyWait = new Map();
       for (const [bk, readyUnits] of detReady) {
         const total = detTotal.get(bk) || readyUnits.length;
         const frac = readyUnits.length / Math.max(1, total);
         const firstWait = tacState._detVolleyWait.get(bk);
-        if (frac < 0.6 && total >= 6) {
+        if (frac < 0.6 && total >= 5) {
           if (firstWait == null) tacState._detVolleyWait.set(bk, now);
-          if (now - (firstWait ?? now) < 3.0) {
-            // Hold fire briefly until the rest of the detachment finishes reloading!
+          if (now - (firstWait ?? now) < 2.6) {
+            for (const ru of readyUnits) {
+              ru._napHoldVolleyUntil = now + 0.3;
+            }
             continue;
           }
         }
         tacState._detVolleyWait.delete(bk);
 
-        // Find the detachment's primary target near its front
         const rep = readyUnits[0];
         const maxR = (rep.rng && rep.rng.range ? rep.rng.range[1] : 78) * 0.96;
         let bestTgt = null;
@@ -443,20 +486,20 @@ export function initFormationsAndTactics(M, registry) {
         }
         if (!bestTgt) continue;
 
-        // Shout the volley command!
         if (readyUnits.length >= 4) {
           const teamA = ub[rep.team];
-          if (teamA) shoutOnce(M, rep, teamA.D, 'volley', 5.5);
+          if (teamA) shoutOnce(M, rep, teamA.D, 'volley', 5.0);
+          spawnBattleSmoke(M, rep.x + Math.cos(rep.face || 0) * 2.5, rep.z + Math.sin(rep.face || 0) * 2.5, 11, 7.5);
         }
 
-        // Fire the ENTIRE detachment together in a tight thunderous ripple (0.02–0.18s)!
         const skill = rep.T && rep.T._napSkill != null ? rep.T._napSkill : 0.85;
-        const spreadT = Math.max(0.08, 0.22 - skill * 0.12);
+        const spreadT = Math.max(0.06, 0.19 - skill * 0.11);
         for (let i = 0; i < readyUnits.length; i++) {
           const u = readyUnits[i];
           const eff = getEffectivePosture(u);
           const slot = tacState.unitSlot.get(u);
           if (eff === POSTURE.SQUARE && slot && !slot.isOuter) continue;
+          u._napHoldVolleyUntil = 0;
           u.supTgt = bestTgt;
           u.target = bestTgt;
           u.aimFace = Math.atan2(bestTgt.z - u.z, bestTgt.x - u.x);
@@ -465,7 +508,7 @@ export function initFormationsAndTactics(M, registry) {
       }
     }
 
-    // B) Per-Regiment Square Detection, Cavalry Diamond & 1812 Multi-Phase Doctrines (adaptive throttling for 10,000-unit compatibility!)
+    // B) Per-Platoon Doctrines, Square vs Cavalry, Skirmish Screen & Split Cavalry AI
     const tickInterval = cfg.largeScaleCompat && Sb.length > 1500 ? 0.85 : (cfg.largeScaleCompat && Sb.length > 600 ? 0.5 : 0.25);
     if (now - tacState.lastTick < tickInterval) return;
     tacState.lastTick = now;
@@ -508,7 +551,7 @@ export function initFormationsAndTactics(M, registry) {
         if (role === 'standard') standardCount++;
         if (role === 'skirmish') {
           skirmUnits.push(u);
-        } else if (!u.gun && !u.T.mount && !u.T.vehicle) {
+        } else if (!u.gun && !u.T.mount && !u.T.vehicle && role !== 'crew') {
           lineInf.push(u);
           sumX += u.x;
           sumZ += u.z;
@@ -574,16 +617,16 @@ export function initFormationsAndTactics(M, registry) {
           cohesion: 1,
           moveTarget: null,
           distToMoveTarget: 0,
+          shouldAdvance: false,
         };
 
-        // Only form automatic Square when cavalry is actively close (< 30m) and regiment isn't already sheltered behind cover
         const inCoverCount = bUnits.filter(u => u.inCov || u.cv).length;
         const mostlyInCover = inCoverCount >= bUnits.length * 0.4;
         const cavThreat = minCavDist < 30 && bUnits.length >= 6 && !mostlyInCover;
         if (cavThreat) {
           prev.cavNear = true;
           prev.cavClearT = now;
-        } else if (minCavDist > 40 && now - prev.cavClearT > 3.5) {
+        } else if (minCavDist > 42 && now - prev.cavClearT > 3.5) {
           prev.cavNear = false;
         }
 
@@ -599,63 +642,71 @@ export function initFormationsAndTactics(M, registry) {
             shoutOnce(M, bUnits.find(u => getUnitRole(u) === 'officer') || rep, A.D, 'square', 5);
           }
           nextPosture = POSTURE.SQUARE;
-        } else if (cfg.regroupingAndDoctrines && bUnits.length >= 6) {
-          // v2.1 Regrouping & Diverse 1812 Army Doctrines
+        } else if (cfg.regroupingAndDoctrines && bUnits.length >= 5) {
           const bodyMor = bUnits.reduce((s, u) => s + (u.mor ?? 100), 0) / bUnits.length;
           const armyKey = A.D && A.D.key;
           if ((bodyMor < 42 || prev.cohesion < 0.45) && minEnemyDist > 12) {
-            // Regroup around surviving standard / officer
             const ldr = bUnits.find(u => getUnitRole(u) === 'standard' || getUnitRole(u) === 'officer') || rep;
-            prev.anchorX = ldr.x - A.f * 4;
-            prev.anchorZ = ldr.z;
+            const [rx, rz] = clampToMap(M, ldr.x - A.f * 5, ldr.z, 8);
+            prev.anchorX = rx;
+            prev.anchorZ = rz;
             if (prev.posture !== POSTURE.LINE) shoutOnce(M, ldr, A.D, 'regroup', 12);
             nextPosture = POSTURE.LINE;
           } else if (armyKey === 'grandearmee') {
-            // L'Ordre Mixte: advance in column -> deploy line at ~52m -> charge with bayonets at <28m!
-            if (minEnemyDist > 52) nextPosture = POSTURE.COLUMN;
-            else if (minEnemyDist > 26) {
+            if (minEnemyDist > 54) nextPosture = POSTURE.COLUMN;
+            else if (minEnemyDist > 24) {
               if (prev.posture === POSTURE.COLUMN) shoutOnce(M, rep, A.D, 'line', 9);
               nextPosture = POSTURE.LINE;
             } else if (bodyMor > 52) {
               if (prev.posture !== POSTURE.CHARGE) shoutOnce(M, rep, A.D, 'charge', 9);
               nextPosture = POSTURE.CHARGE;
+            } else {
+              nextPosture = POSTURE.LINE;
             }
           } else if (armyKey === 'russia1812') {
-            // Elastic defense & fierce bayonet counter-attack when weakened foes close in
-            if (minEnemyDist < 24 && bodyMor > 56) {
+            if (minEnemyDist < 22 && bodyMor > 54) {
               if (prev.posture !== POSTURE.CHARGE) shoutOnce(M, rep, A.D, 'charge', 10);
               nextPosture = POSTURE.CHARGE;
-            } else if (minEnemyDist < 72) {
+            } else if (minEnemyDist < 84) {
               nextPosture = POSTURE.LINE;
             }
           } else if (armyKey === 'peninsula') {
-            // Thin Red Line: steady 2-rank musketry, refuse blind suicide charges
-            if (minEnemyDist < 78) nextPosture = POSTURE.LINE;
+            if (minEnemyDist < 13 && nearEnemy && nearEnemy.morS === 'broken' && bodyMor > 65) {
+              nextPosture = POSTURE.CHARGE;
+            } else if (minEnemyDist < 84) {
+              nextPosture = POSTURE.LINE;
+            }
           } else if (armyKey === 'prussians') {
-            if (minEnemyDist > 48) nextPosture = POSTURE.COLUMN;
-            else if (minEnemyDist < 28 && bodyMor > 54) nextPosture = POSTURE.CHARGE;
+            if (minEnemyDist > 46) nextPosture = POSTURE.COLUMN;
+            else if (minEnemyDist < 25 && bodyMor > 54) nextPosture = POSTURE.CHARGE;
+            else nextPosture = POSTURE.LINE;
           }
         }
 
-        // Only compute custom slots when in SQUARE or explicit HUD override (otherwise vanilla handles Line/Column/Cover/AI General!)
         const faceX = nearEnemy ? nearEnemy.x : bx + A.f * 40;
         const faceZ = nearEnemy ? nearEnemy.z : bz;
         let moveTarget = null;
+        let shouldAdvance = false;
+
         if (nextPosture === POSTURE.SQUARE && bUnits.length >= 4) {
           const sc = prev.squareCenter || { x: bx, z: bz };
           prev.squareCenter = sc;
-          assignSquareSlots(bUnits, sc.x, sc.z, A.f);
+          assignSquareSlots(M, bUnits, sc.x, sc.z, A.f);
         } else if (nextPosture === POSTURE.COLUMN && bUnits.length >= 4) {
           if (prev.posture !== POSTURE.COLUMN) { prev.anchorX = bx; prev.anchorZ = bz; }
-          if (nearEnemy && minEnemyDist > 36) moveTarget = { x: nearEnemy.x, z: nearEnemy.z };
-          assignColumnSlots(bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ);
+          if (nearEnemy && minEnemyDist > 38) moveTarget = { x: nearEnemy.x, z: nearEnemy.z };
+          assignColumnSlots(M, bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ);
         } else if (nextPosture === POSTURE.LINE && bUnits.length >= 4) {
           if (prev.posture !== POSTURE.LINE) { prev.anchorX = bx; prev.anchorZ = bz; for (const u of bUnits) delete u._napOrderLat; }
-          assignLineSlots(bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ, ranksCount);
+          if (nearEnemy && minEnemyDist > 64 && !mostlyInCover) {
+            moveTarget = { x: nearEnemy.x, z: nearEnemy.z };
+            shouldAdvance = true;
+          }
+          assignLineSlots(M, bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ, ranksCount);
         } else if (nextPosture === POSTURE.CHARGE && bUnits.length >= 4) {
           if (prev.posture !== POSTURE.CHARGE) { prev.anchorX = bx; prev.anchorZ = bz; for (const u of bUnits) delete u._napOrderLat; }
           if (nearEnemy && minEnemyDist > 1.5) moveTarget = { x: nearEnemy.x, z: nearEnemy.z };
-          assignLineSlots(bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ, ranksCount, POSTURE.CHARGE);
+          assignLineSlots(M, bUnits, prev.anchorX, prev.anchorZ, faceX, faceZ, ranksCount, POSTURE.CHARGE);
         } else {
           for (const u of bUnits) tacState.unitSlot.delete(u);
           prev.squareCenter = null;
@@ -682,6 +733,7 @@ export function initFormationsAndTactics(M, registry) {
 
         prev.posture = nextPosture;
         prev.moveTarget = moveTarget;
+        prev.shouldAdvance = shouldAdvance;
         prev.distToMoveTarget = moveTarget ? dist2D(prev.anchorX, prev.anchorZ, moveTarget.x, moveTarget.z) : 0;
         prev.cohesion = slotted > 0 ? inSlot / slotted : 1;
         tacState.bodies.set(bKey, prev);
@@ -689,29 +741,97 @@ export function initFormationsAndTactics(M, registry) {
         if (nextPosture === POSTURE.SQUARE) teamDominantPosture = POSTURE.SQUARE;
       }
 
-      // v2.1 Cavalry Diamond / Wedge Formation (charge redoubts & flanks in geometric diamond instead of a mob!)
+      // C) Cohesive Open Skirmisher Screen (screen ahead of line, fall back if enemy infantry/cav closes in)
+      if (cfg.skirmishScreen && skirmUnits.length >= 2 && oppUnits.length > 0 && lineInf.length > 0) {
+        let ex = 0, ez = 0;
+        for (const e of oppUnits) { ex += e.x; ez += e.z; }
+        ex /= oppUnits.length; ez /= oppUnits.length;
+        const dx = ex - teamCx, dz = ez - teamCz;
+        const dLine = Math.hypot(dx, dz) || 1;
+        const fx = dx / dLine, fz = dz / dLine;
+        const rx = -fz, rz = fx;
+        const face = Math.atan2(fz, fx);
+        const sortedSk = skirmUnits.slice().sort((a, b) => a.id - b.id);
+        const screenLead = minTeamCavDist < 28 || minTeamEnemyDist < 22 ? -10 : 14;
+        for (let i = 0; i < sortedSk.length; i++) {
+          const sk = sortedSk[i];
+          if (sk.morS === 'broken' || sk.inCov || sk.cv) {
+            tacState.unitSlot.delete(sk);
+            continue;
+          }
+          const lat = (i - (sortedSk.length - 1) / 2) * 3.1;
+          const [sx, sz] = clampToMap(M, teamCx + fx * screenLead + rx * lat, teamCz + fz * screenLead + rz * lat, 8);
+          tacState.unitSlot.set(sk, { x: sx, z: sz, face, posture: POSTURE.SKIRMISH, rank: 0 });
+        }
+      }
+
+      // D) Split Cavalry AI: Heavy Wedge (avoid squares, smash batteries) vs Light Flankers (Cossacks/Hussars sweep flanks)
       if (cfg.cavalryDiamondFormation) {
-        const cavUnits = teamUnits.filter(u => isCavalry(u) && isNapoleonicUnit(u) && u.morS !== 'broken');
-        if (cavUnits.length >= 4 && oppUnits.length > 0) {
+        const heavyCav = [];
+        const lightCav = [];
+        for (const u of teamUnits) {
+          if (!isCavalry(u) || !isNapoleonicUnit(u) || u.morS === 'broken') continue;
+          const r = getUnitRole(u);
+          if (r === 'cav_heavy') heavyCav.push(u);
+          else lightCav.push(u);
+        }
+
+        // 1. Heavy Cavalry Wedge/Diamond
+        if (heavyCav.length >= 3 && oppUnits.length > 0) {
           let cx = 0, cz = 0;
-          for (const c of cavUnits) { cx += c.x; cz += c.z; }
-          cx /= cavUnits.length; cz /= cavUnits.length;
-          // Prefer enemy artillery / redoubts as diamond target, otherwise nearest enemy
+          for (const c of heavyCav) { cx += c.x; cz += c.z; }
+          cx /= heavyCav.length; cz /= heavyCav.length;
           let tgt = null, bestScore = 1e9;
           for (const e of oppUnits) {
             const d = dist2D(cx, cz, e.x, e.z);
-            const score = (e.gun || (e.T && e.T.gun)) ? d * 0.65 : d;
+            const inSquare = !!e.napSquareBrace;
+            const isGun = !!(e.gun || (e.T && e.T.gun));
+            const score = d * (isGun ? 0.58 : inSquare ? 2.4 : e.morS === 'broken' ? 0.72 : 1.0);
             if (score < bestScore) { bestScore = score; tgt = e; }
           }
-          if (tgt && dist2D(cx, cz, tgt.x, tgt.z) > 11) {
-            assignDiamondSlots(M, cavUnits, cx, cz, tgt.x, tgt.z);
-            for (const c of cavUnits) c._napInDiamond = true;
+          if (tgt && dist2D(cx, cz, tgt.x, tgt.z) > 10.5) {
+            assignDiamondSlots(M, heavyCav, cx, cz, tgt.x, tgt.z);
+            for (const c of heavyCav) c._napInDiamond = true;
             if (now - (tacState._lastDiamShout || -99) > 14) {
               tacState._lastDiamShout = now;
-              shoutOnce(M, cavUnits[0], A.D, 'diamond', 14);
+              shoutOnce(M, heavyCav[0], A.D, 'diamond', 14);
             }
           } else {
-            for (const c of cavUnits) {
+            for (const c of heavyCav) {
+              c._napInDiamond = false;
+              tacState.unitSlot.delete(c);
+            }
+          }
+        }
+
+        // 2. Light Cavalry / Don Cossacks / Lancers — Flank Sweep around enemy line to raid guns & routs
+        if (lightCav.length >= 3 && oppUnits.length > 0) {
+          let cx = 0, cz = 0;
+          for (const c of lightCav) { cx += c.x; cz += c.z; }
+          cx /= lightCav.length; cz /= lightCav.length;
+          let ex = 0, ez = 0;
+          let gunTgt = null, gunD = 1e9;
+          for (const e of oppUnits) {
+            ex += e.x; ez += e.z;
+            if ((e.gun || (e.T && e.T.gun)) && dist2D(cx, cz, e.x, e.z) < gunD) {
+              gunD = dist2D(cx, cz, e.x, e.z);
+              gunTgt = e;
+            }
+          }
+          ex /= oppUnits.length; ez /= oppUnits.length;
+          const flankSide = cz >= ez ? 1 : -1;
+          const flankZ = ez + flankSide * Math.min(48, Math.max(24, (M.cd || 70) * 0.55));
+          const targetPt = gunTgt && gunD < 44 ? { x: gunTgt.x, z: gunTgt.z } : { x: ex + A.f * 10, z: flankZ };
+          const [tx, tz] = clampToMap(M, targetPt.x, targetPt.z, 10);
+          if (dist2D(cx, cz, tx, tz) > 11) {
+            assignDiamondSlots(M, lightCav, cx, cz, tx, tz);
+            for (const c of lightCav) c._napInDiamond = true;
+            if (now - (tacState._lastFlankShout || -99) > 15) {
+              tacState._lastFlankShout = now;
+              shoutOnce(M, lightCav[0], A.D, 'flank', 15);
+            }
+          } else {
+            for (const c of lightCav) {
               c._napInDiamond = false;
               tacState.unitSlot.delete(c);
             }
@@ -734,7 +854,7 @@ export function initFormationsAndTactics(M, registry) {
     }
   });
 
-  // 2. Wrap Bb.prototype.ai: 100% pass-through for player-controlled unit & respect vanilla AI/cover/AI General!
+  // 2. Wrap Bb.prototype.ai cleanly (never freeze units out of origAi's aiming/friendly-fire loop!)
   if (window.__dbg && typeof window.__dbg.chainWrap === 'function') {
     window.__dbg.chainWrap('ai', origAi => {
       return function napoleonAi(dt) {
@@ -760,7 +880,7 @@ export function initFormationsAndTactics(M, registry) {
         if (role === 'artillery') {
           return origAi.call(this, dt);
         }
-        // v2.1 Cavalry Diamond movement: hold wedge formation until closing within 9m of target
+
         if (role.startsWith('cav_')) {
           if (cfg.cavalryDiamondFormation && this._napInDiamond) {
             const dSlot = tacState.unitSlot.get(this);
@@ -785,7 +905,7 @@ export function initFormationsAndTactics(M, registry) {
         const eff = getEffectivePosture(this);
         const nearThreat = findNearestThreat(M, this, 14);
 
-        // Hard reload guard for free-fire skirmishers (voltige/baker) so they never fire endlessly without reloading
+        // Hard reload guard for free-fire skirmishers (voltige/baker)
         if (this.rng && this.rng.free && (this.mag || 0) <= 0) {
           if (this.reload <= 0) {
             this.reload = (this.rng.reload || 8) * (0.9 + M.jn() * 0.2);
@@ -795,13 +915,17 @@ export function initFormationsAndTactics(M, registry) {
           this.kneel = false;
         }
 
+        // Suppress erratic skirmisher sidestepping when they have clean LOS at range
+        if (role === 'skirmish' && this.sideStep > 0) {
+          this.sideStep = 0;
+        }
+
         if (isBayonetInfantry(this)) {
-          // Pause reload while actively defending in melee (< 3.4m)
           if (nearThreat && nearThreat.d < 3.4 && this.reload > 0) {
             this.reload = Math.min((this.rng && this.rng.reload) || 7, this.reload + dt);
           }
 
-          // Reactive Anti-Cavalry Hedge (< 12m, unless sheltered behind wall/cover)
+          // Reactive Anti-Cavalry Hedge (< 12.5m, unless sheltered behind wall/cover)
           if (nearThreat && isCavalry(nearThreat.e) && nearThreat.d < 12.5 && !this.inCov && !this.cv) {
             this.napHedgeBrace = true;
             const cavAng = Math.atan2(nearThreat.e.z - this.z, nearThreat.e.x - this.x);
@@ -826,7 +950,7 @@ export function initFormationsAndTactics(M, registry) {
             this.napHedgeBrace = false;
           }
 
-          // 2-Rank Bayonet Wall Support (< 4.5m vs infantry)
+          // 2-Rank Bayonet Wall Support & Fencing Distance (< 4.5m vs infantry)
           if (nearThreat && nearThreat.d < 4.5 && !isCavalry(nearThreat.e)) {
             const threat = nearThreat.e;
             const dThreat = nearThreat.d;
@@ -852,6 +976,11 @@ export function initFormationsAndTactics(M, registry) {
                 this.face = angToThreat;
                 this.startAttack(this.pickAttack(threat));
               }
+              // Hold bayonet fencing distance instead of hugging at 0.3m
+              if (dThreat < 1.15 && !this._napSecondRank) {
+                const backSpd = 0.85 * this.spd;
+                return this.ret(-Math.cos(angToThreat) * backSpd, -Math.sin(angToThreat) * backSpd, angToThreat);
+              }
               return this.ret(0, 0, angToThreat);
             }
           } else {
@@ -861,25 +990,39 @@ export function initFormationsAndTactics(M, registry) {
 
         this.napBracedWall = isBayonetInfantry(this) && !!(nearThreat && nearThreat.d < 12 && this.reload <= 0);
 
-        // Explicit Formation Slot Control (ONLY active for Auto-Square vs Cavalry OR explicit [F9] HUD orders!)
+        // Skirmisher open-screen movement when far from slot
         const slot = tacState.unitSlot.get(this);
+        if (slot && eff === POSTURE.SKIRMISH) {
+          if (dist2D(this.x, this.z, slot.x, slot.z) > 6.5 && (!nearThreat || nearThreat.d > 14)) {
+            const mv = moveToSlot(this, slot, 2.65);
+            if (mv) {
+              this.kneel = false;
+              return mv;
+            }
+          }
+          return origAi.call(this, dt);
+        }
+
+        // Explicit Formation Slot Control (Square / Column / Line / Charge)
         if (slot && eff !== POSTURE.AUTO && eff !== POSTURE.SKIRMISH) {
           if (eff === POSTURE.SQUARE) {
             this.napSquareBrace = true;
-            const mv = moveToSlot(this, slot, 2.9);
+            const mv = moveToSlot(this, slot, 2.95);
             if (mv) {
               this.aiming = false;
               this.kneel = false;
               return mv;
             }
             this.kneel = !!slot.isOuter && this.reload <= 0;
-            return this.ret(0, 0, slot.face);
+            if (!slot.isOuter) return this.ret(0, 0, slot.face);
+            return origAi.call(this, dt);
           }
+
           if (eff === POSTURE.CHARGE) {
             this.napCharging = true;
             this.kneel = false;
             if (!nearThreat || nearThreat.d > 3.8) {
-              const mv = moveToSlot(this, slot, 3.2);
+              const mv = moveToSlot(this, slot, 3.25);
               if (mv) return mv;
               return this.ret(0, 0, slot.face);
             }
@@ -889,8 +1032,14 @@ export function initFormationsAndTactics(M, registry) {
               this.kneel = false;
               return mv;
             }
-            this.kneel = eff === POSTURE.LINE && slot.rank === 0 && this.reload <= 0 && (!this.neC || dist2D(this.x, this.z, this.neC.x, this.neC.z) > 5.0);
-            return this.ret(0, 0, slot.face);
+            // In position in Line / Column: kneel Rank 0, hold for synchronized platoon volley, otherwise let origAi aim & fire safely!
+            const now = M.bX ? M.bX.t : 0;
+            this.kneel = eff === POSTURE.LINE && slot.rank === 0 && this.reload <= 0 && (!nearThreat || nearThreat.d > 5.0);
+            if (now < (this._napHoldVolleyUntil || 0) && this.reload <= 0) {
+              this.aiming = true;
+              return this.ret(0, 0, slot.face);
+            }
+            return origAi.call(this, dt);
           }
         }
 
@@ -904,8 +1053,17 @@ export function initFormationsAndTactics(M, registry) {
           }
         }
 
-        // Everything else in AUTO mode falls through cleanly to vanilla AI (cover/walls, AI General, player orders, lineFire)!
-        return origAi.call(this, dt);
+        // Clear aiming state immediately while reloading so units never stay stuck aiming
+        if (this.reload > 0) {
+          this.aiming = false;
+          this.aimB = 0;
+        }
+
+        const out = origAi.call(this, dt);
+        if (this.reload > 0) {
+          this.aiming = false;
+        }
+        return out;
       };
     });
   }

@@ -183,6 +183,15 @@ $script:SymbolShapes = [ordered]@{
     'Kb' = '(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.state,(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\?(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\.charge:(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\?(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.ready:(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])'
     'Hb' = '\?1:3\}(?<![A-Za-z0-9_$])function(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$]),(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\)\{(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ '
     'tx' = ',40\]\);(?<![A-Za-z0-9_$])const(?![A-Za-z0-9_$])\ (?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])=(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])\[(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.length\-1\];(?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\&\&\((?<![A-Za-z0-9_$])[A-Za-z0-9_$]{1,6}(?![A-Za-z0-9_$])\.'
+    'FH' = 'const (FH)=\{\},[A-Za-z0-9_$]+=\(e,t,A\)=>e\['
+    'uRe' = '\},([A-Za-z0-9_$]+)=\{auto:\{thumb:"/9j/4AAQ'
+    'JQe' = 'const ([A-Za-z0-9_$]+)=\{auto:\{d:N\("THE GAME PICKS A FIELD'
+    'aqe' = ',([A-Za-z0-9_$]+)=\{field:\["ancient medieval musket","open","m"\],hillfort:'
+    'wI' = 'const ([A-Za-z0-9_$]+)=\[\];function [A-Za-z0-9_$]+\(e,t,A\)\{[A-Za-z0-9_$]+\.smokes\+\+'
+    'PI' = 'const [A-Za-z0-9_$]+=\[\];function ([A-Za-z0-9_$]+)\(e,t,A\)\{[A-Za-z0-9_$]+\.smokes\+\+'
+    'lA' = '([A-Za-z0-9_$]+)\.tricolore=\{field:"#2a3a8a"'
+    'helmMap' = 'break;default:([A-Za-z0-9_$]+)\[[A-Za-z0-9_$]+\]&&\1\[[A-Za-z0-9_$]+\]\([^\)]+\)\}\}const \1=\{\},[A-Za-z0-9_$]+=\{\}'
+    'bodyMap' = 'break;default:[A-Za-z0-9_$]+\[[A-Za-z0-9_$]+\]&&[A-Za-z0-9_$]+\[[A-Za-z0-9_$]+\]\([^\)]+\)\}\}const [A-Za-z0-9_$]+=\{\},([A-Za-z0-9_$]+)=\{\}'
 }
 
 function Find-Symbol {
@@ -221,11 +230,84 @@ function Patch-IndexHtml {
   try { $sym['spawnBall'] = (Find-NearSym $Text '"ball",o,r,s,' 20 5 '([A-Za-z0-9_$]+)\(t,"ball",o,r,s,' 'spawn ball').Groups[1].Value } catch {}
   try { $sym['horses'] = (Find-NearSym $Text '{palomino:[' 25 5 'Object\.assign\(([A-Za-z0-9_$]+),\{palomino:\[' 'horse palettes').Groups[1].Value } catch {}
   try { $sym['horseCoats'] = (Find-NearSym $Text '=["bay","chestnut","black"' 20 5 'const ([A-Za-z0-9_$]+)=\["bay","chestnut","black"' 'horse coats').Groups[1].Value } catch {}
+
+  # v3.0 GFX pixel-art helpers (for authentic 1812 Russian kiwer, opolchenie cross cap, habit coat)
+  try { $sym['gfxXs'] = (Find-NearSym $Text 'if(e.n>=Ys)return' 55 5 'function ([A-Za-z0-9_$]+)\(e,t,A,n,a,o,s\)\{if\(e\.n>=Ys\)return' 'gfxXs').Groups[1].Value } catch {}
+  try { $sym['gfxQs'] = (Find-NearSym $Text '){if(e.n>=' 60 5 'function ([A-Za-z0-9_$]+)\(e,t,A,n,a,o,s,r\)\{if\(e\.n>=' 'gfxQs').Groups[1].Value } catch {}
+  try {
+    $mGfx = Find-NearSym $Text '$u.shakofr=' 0 260 '([A-Za-z0-9_$]+)\(t,n,t\+1,3\),A-4,3,1,r\),[A-Za-z0-9_$]+\(e,\1\(t,n,t,2\),A-7,2,2,a\(([A-Za-z0-9_$]+)\),!1\),[A-Za-z0-9_$]+\(e,t-3,A-9,6,1,a\("#3a3a3c"\),!1\),[A-Za-z0-9_$]+\(e,t-1,A-11,2,2,a\(([A-Za-z0-9_$]+)\(s,"#2a5a9a"\)\)\)' 'gfx helpers'
+    $sym['gfxNZ'] = $mGfx.Groups[1].Value
+    $sym['gfxAu'] = $mGfx.Groups[2].Value
+    $sym['gfxSZ'] = $mGfx.Groups[3].Value
+  } catch {}
+  try { $sym['gfxShade'] = (Find-NearSym $Text 'function au(e,t)' 0 30 'function ([A-Za-z0-9_$]+)\(e,t\)' 'gfxShade').Groups[1].Value } catch {}
+
+  # v3.0 Bespoke Historical Map Generator Environment (window.__smmMapEnv)
+  $mapEnvSyms = New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::Ordinal)
+  try {
+    $mM0 = Find-NearSym $Text 'let HS="m",' 0 70 'let HS="m",([A-Za-z0-9_$]+)=1,LS=320' 'mapDS'
+    $mapEnvSyms['DS'] = $mM0.Groups[1].Value
+    $mM1 = Find-NearSym $Text '1.3+.35*(n-1.6)' 10 120 'n=([A-Za-z0-9_$]+)\(n,1\.3\+\.35\*\(n-1\.6\),\.8\*a\),n=Math\.max\(n,\.45\+\.25\*([A-Za-z0-9_$]+)\(\.2\*e,\.2\*t\)\);const o=Math\.hypot\(\.78\*e,1\.25\*A\)\/DS;n\+=([A-Za-z0-9_$]+)\(52,150,o\)' 'mapNoise'
+    $mapEnvSyms['so'] = $mM1.Groups[1].Value
+    $mapEnvSyms['GS'] = $mM1.Groups[2].Value
+    $mapEnvSyms['Mo'] = $mM1.Groups[3].Value
+    $mM2 = Find-NearSym $Text 'FH.bunkerhill={setup(){' 0 280 'FH\.bunkerhill=\{setup\(\)\{([A-Za-z0-9_$]+)\(\);const e=([A-Za-z0-9_$]+)\(\),t=([A-Za-z0-9_$]+)\.cz,A=Math\.min\(e\+16,([A-Za-z0-9_$]+)-24\),n=t-8,a=\3\.fx=\{Hx:A,Hz:n,cz:t,rd:\{x:A,z:n,s:10\},river:t\+([A-Za-z0-9_$]+)-14' 'mapCore'
+    $mapEnvSyms['JC'] = $mM2.Groups[1].Value
+    $mapEnvSyms['zC'] = $mM2.Groups[2].Value
+    $mapEnvSyms['xS'] = $mM2.Groups[3].Value
+    $mapEnvSyms['kS'] = $mM2.Groups[4].Value
+    $mapEnvSyms['US'] = $mM2.Groups[5].Value
+    $mM3 = Find-NearSym $Text 'a.rf=[[A-8,n+46]' 0 240 '([A-Za-z0-9_$]+)\(A-30,t-US,A\+20,t\+US\);const o=a\.rd,s=o\.s;([A-Za-z0-9_$]+)\(\[\[o\.x-s,o\.z-s\].*?([A-Za-z0-9_$]+)\(e\[0\],e\[1\],t\[0\],t\[1\]' 'mapEarth'
+    $mapEnvSyms['Wk'] = $mM3.Groups[1].Value
+    $mapEnvSyms['qk'] = $mM3.Groups[2].Value
+    $mapEnvSyms['Zk'] = $mM3.Groups[3].Value
+    $mM4 = Find-NearSym $Text 't=xS.fx,A=t.rd' 0 500 'for\(let e=([A-Za-z0-9_$]+)\.length-1;e>=0;e--\)\{const n=\1\[e\];\(n\.z>t\.river-5.*?new ([A-Za-z0-9_$]+)\.PlaneGeometry\(n-A,40\)\.rotateX\(-Za\/2\),o=new \2\.Mesh\(a,([A-Za-z0-9_$]+)\.material\);o\.position\.set\(0,-\.02,t\.river\+19\),([A-Za-z0-9_$]+)\.add\(o\)\}const l=A\.s;([A-Za-z0-9_$]+)\(n,a\),([A-Za-z0-9_$]+)\(A\.x-l\+2\.5,A\.z-4,Za\).*?([A-Za-z0-9_$]+)\(e,t,Math\.abs\(e-A\.x\+l\)' 'mapProps'
+    $mapEnvSyms['Sp'] = $mM4.Groups[1].Value
+    $mapEnvSyms['THREE'] = $mM4.Groups[2].Value
+    $mapEnvSyms['Tp'] = $mM4.Groups[3].Value
+    $mapEnvSyms['hp'] = $mM4.Groups[4].Value
+    $mapEnvSyms['Qk'] = $mM4.Groups[5].Value
+    $mapEnvSyms['qC'] = $mM4.Groups[6].Value
+    $mapEnvSyms['QC'] = $mM4.Groups[7].Value
+    $mM5 = Find-NearSym $Text 'const i=e=>.7*Math.sin(.09*e)' 0 540 '([A-Za-z0-9_$]+)\(t\.Xw\+i\(A\),A,t\.Xw\+i\(a\),a,\.95,n\),([A-Za-z0-9_$]+)\(t\.Xw\+i\(A\),A,t\.Xw\+i\(a\),a,\.9,"stone"\).*?([A-Za-z0-9_$]+)\(t\.Xw\+i\(e\)\+\.8,e,Za,Math\.abs\(e-l\)\)' 'mapWalls'
+    $mapEnvSyms['wk'] = $mM5.Groups[1].Value
+    $mapEnvSyms['yk'] = $mM5.Groups[2].Value
+    $mapEnvSyms['ZC'] = $mM5.Groups[3].Value
+    $mM6 = Find-NearSym $Text 'FH.yorktown={' 120 120 'oD\(n,([A-Za-z0-9_$]+)\),oD\(a,([A-Za-z0-9_$]+)\),([A-Za-z0-9_$]+)\(o,([A-Za-z0-9_$]+)\),([A-Za-z0-9_$]+)\(s,([A-Za-z0-9_$]+)\),\3\(r,([A-Za-z0-9_$]+)\),\3\(i,([A-Za-z0-9_$]+)\)' 'mapMats1'
+    $mapEnvSyms['Kk'] = $mM6.Groups[1].Value
+    $mapEnvSyms['jk'] = $mM6.Groups[2].Value
+    $mapEnvSyms['oD'] = $mM6.Groups[3].Value
+    $mapEnvSyms['XH'] = $mM6.Groups[4].Value
+    $mapEnvSyms['qH'] = $mM6.Groups[6].Value
+    $mapEnvSyms['zk'] = $mM6.Groups[7].Value
+    $mapEnvSyms['YD'] = $mM6.Groups[8].Value
+    $mM7 = Find-NearSym $Text '3.2*e,n=h(A+7.8)+3.2*e;' 0 50 '([A-Za-z0-9_$]+)\(t,A,n,A\+7\.8,a,o\)' 'mapFence'
+    $mapEnvSyms['Pk'] = $mM7.Groups[1].Value
+    $mM8 = Find-NearSym $Text 'const d=6*l,h=6*c,T=1.18;' 40 40 '([A-Za-z0-9_$]+)\(o,s,r,i,l,c,n\);const d=6\*l,h=6\*c,T=1\.18;([A-Za-z0-9_$]+)\(e\+\(o-e\)\*T\+d' 'mapAbatis'
+    $mapEnvSyms['fraise'] = $mM8.Groups[1].Value
+    $mapEnvSyms['Xk'] = $mM8.Groups[2].Value
+    $mapEnvSyms['AU'] = (Find-NearSym $Text 'Sp.splice(e,1)}AU(' 0 40 '([A-Za-z0-9_$]+)\(t,n,t\+6,n\+14,5,"white","tile"' 'mapBldg').Groups[1].Value
+    $mM9 = Find-NearSym $Text 'wet:(e,t)=>t>xS.fx.river+1,ground' 0 240 'return ([A-Za-z0-9_$]+)\(e,t\)>\.2\?([A-Za-z0-9_$]+)\(([A-Za-z0-9_$]+),a,o\):t>s\.river-5\?\2\(t>s\.river\+1\?([A-Za-z0-9_$]+):([A-Za-z0-9_$]+),a,o\):Math\.abs\(e-s\.rd\.x\)<s\.rd\.s\+\.5&&Math\.abs\(t-s\.rd\.z\)<s\.rd\.s\+\.5\?\2\(([A-Za-z0-9_$]+),a,o\)' 'mapGnd1'
+    $mapEnvSyms['Vk'] = $mM9.Groups[1].Value
+    $mapEnvSyms['WH'] = $mM9.Groups[2].Value
+    $mapEnvSyms['YH'] = $mM9.Groups[3].Value
+    $mapEnvSyms['tL'] = $mM9.Groups[4].Value
+    $mapEnvSyms['eL'] = $mM9.Groups[5].Value
+    $mapEnvSyms['gk'] = $mM9.Groups[6].Value
+    $mM10 = Find-NearSym $Text 'Math.abs(e-s.road-1.2*Math.sin(.04*t))' 0 120 'Math\.abs\(e-s\.road-1\.2\*Math\.sin\(\.04\*t\)\)<2\.2\+\.5\*a\?WH\(([A-Za-z0-9_$]+),a,o\):Math\.abs\(e-s\.wheat\.x\)<14&&Math\.abs\(t-s\.wheat\.z\)<11\?WH\(([A-Za-z0-9_$]+),a,o\)' 'mapGnd2'
+    $mapEnvSyms['WD'] = $mM10.Groups[1].Value
+    $mapEnvSyms['vk'] = $mM10.Groups[2].Value
+    $mapEnvSyms['Fk'] = (Find-NearSym $Text 'Math.hypot(e-s.den.x,t-s.den.z)<10' 0 40 'WH\(([A-Za-z0-9_$]+),a,o\)' 'mapGnd3').Groups[1].Value
+    $mapEnvSyms['ZH'] = (Find-NearSym $Text 't>s.wood.z0&&t<s.wood.z1' 0 40 'WH\(([A-Za-z0-9_$]+),a,o\)' 'mapGnd4').Groups[1].Value
+  } catch {
+    Write-Host "[WARN] Optional mapEnv symbol not matched: $_" -ForegroundColor Yellow
+  }
   # PowerShell hashtables ignore case, but the game has both jn and Jn
   foreach ($k in $script:SymbolShapes.Keys) { $sym[($k -creplace '^Jn_upper$','Jn')] = Find-Symbol $Text $k }
 
   $getters = ($sym.Keys | ForEach-Object { "get $_(){return $($sym[$_])}" }) -join ','
-  $bridge = $endTarget + "window.__smmMod={" + $getters + "};" +
+  $mapEnvGetters = ($mapEnvSyms.Keys | ForEach-Object { "get $_(){return $($mapEnvSyms[$_])}" }) -join ','
+  $bridge = $endTarget + "window.__smmMod={" + $getters + "};window.__smmMapEnv={" + $mapEnvGetters + "};" +
     "import('app://game/mods/loader.js').catch(err=>console.error('[SMM-ModLoader]',err));"
   $Text = $Text.Replace($endTarget, $bridge)
   Write-Host ("[OK] Auto-detected game symbols: " + (($sym.Keys | ForEach-Object { "$_=$($sym[$_])" }) -join ' ')) -ForegroundColor Green
@@ -242,15 +324,31 @@ function Patch-IndexHtml {
     Write-Host "[OK] Hooked Custom Battle army list refresh ($lArr)" -ForegroundColor Green
   }
 
-  # 2c. Direct canister shot power hook (more pellets & wider brutal spread)
-  $mCan = [regex]::Match($Text, 'for\(let ([A-Za-z0-9_$]+)=0;\1<26;\1\+\+\)\{const \1=([A-Za-z0-9_$]+)\+\.1\*([A-Za-z0-9_$]+)\(-1,1\)')
+  # 2c. Direct canister shot & smoothbore round-shot/shell ballistics hooks
+  $mCan = [regex]::Match($Text, 'for\(let ([A-Za-z0-9_$]+)=0;\1<26;\1\+\+\)\{const \1=([A-Za-z0-9_$]+)\+\.1\*([A-Za-z0-9_$]+)\(-1,1\),([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\+\.035\*\3\(-1,1\)\+\.01')
   if ($mCan.Success) {
     $ci = $mCan.Groups[1].Value
     $ca = $mCan.Groups[2].Value
     $cr = $mCan.Groups[3].Value
-    $canRepl = "for(let ${ci}=0;${ci}<(window.__smmCanisterPellets||42);${ci}++){const ${ci}=${ca}+(window.__smmCanisterSpread||.14)*${cr}(-1,1)"
+    $cva = $mCan.Groups[4].Value
+    $cvb = $mCan.Groups[5].Value
+    $canRepl = "for(let ${ci}=0;${ci}<(window.__smmCanisterPellets||42);${ci}++){const ${ci}=${ca}+(window.__smmCanisterSpread||.14)*${cr}(-1,1),${cva}=${cvb}+(window.__smmCanisterVSpread||.035)*${cr}(-1,1)+.01"
     $Text = $Text.Replace($mCan.Value, $canRepl)
     Write-Host "[OK] Hooked brutal canister artillery loop" -ForegroundColor Green
+  }
+  $mVel = [regex]::Match($Text, 'let ([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\.v\*\(S\?\.9:1\)\*([A-Za-z0-9_$]+)\(\.98,1\.02\)')
+  if ($mVel.Success) {
+    $vo = $mVel.Groups[1].Value; $va = $mVel.Groups[2].Value; $vr = $mVel.Groups[3].Value
+    $velRepl = "let ${vo}=${va}.v*(S?.9:1)*${vr}(1-(window.__smmCannonVelVar||.02),1+(window.__smmCannonVelVar||.02))"
+    $Text = $Text.Replace($mVel.Value, $velRepl)
+    Write-Host "[OK] Hooked smoothbore cannon velocity variance" -ForegroundColor Green
+  }
+  $mRnd = [regex]::Match($Text, 'const ([A-Za-z0-9_$]+)=([A-Za-z0-9_$]+)\+([A-Za-z0-9_$]+)\(-1,1\)\*\(S\?\.012:\.008\),([A-Za-z0-9_$]+)=Math\.cos\(([A-Za-z0-9_$]+)\)\*([A-Za-z0-9_$]+)')
+  if ($mRnd.Success) {
+    $rm = $mRnd.Groups[1].Value; $ru = $mRnd.Groups[2].Value; $rr = $mRnd.Groups[3].Value; $rh = $mRnd.Groups[4].Value; $rg = $mRnd.Groups[5].Value; $ro = $mRnd.Groups[6].Value
+    $rndRepl = "const ${rm}=${ru}+${rr}(-1,1)*(S?(window.__smmShellSpread||.012):(window.__smmRoundSpread||.008)),${rh}=Math.cos(${rg})*${ro}"
+    $Text = $Text.Replace($mRnd.Value, $rndRepl)
+    Write-Host "[OK] Hooked smoothbore cannon & howitzer dispersion" -ForegroundColor Green
   }
 
   # 3. Fix vanilla Custom Battle bug where "off" (AI commands both sides) wasn't restored
@@ -361,4 +459,4 @@ Write-Host "[OK] Patched app.asar successfully!" -ForegroundColor Green
 if (Test-Path $modsDst) { Remove-Item $modsDst -Recurse -Force }
 Copy-Item $modsSrc $modsDst -Recurse -Force
 Write-Host "[OK] Installed mods/ to $modsDst" -ForegroundColor Green
-Write-Host "Done! Launch SEND MORE MEN from Steam. Press F9 or Alt+N in Napoleonic battles for the v2.0 (1812) menu." -ForegroundColor Cyan
+Write-Host "Done! Launch SEND MORE MEN from Steam. Press F9 or Alt+N in Napoleonic battles for the v3.0 (1812) menu." -ForegroundColor Cyan

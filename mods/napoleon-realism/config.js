@@ -1,4 +1,4 @@
-// Napoleonic Realism Overhaul — Config & Unit Classification Helpers
+// Napoleonic Realism Overhaul v3.0 — Config & Unit Classification Helpers
 
 const STORAGE_KEY = 'smm-napoleon-realism-v2';
 
@@ -19,6 +19,9 @@ export const DEFAULT_CONFIG = {
   regroupingAndDoctrines: true,
   antiWarBrutality: true,
   largeScaleCompat: true,
+  volumetricSmoke: true,
+  customUniforms: true,
+  skirmishScreen: true,
   hudEnabled: true,
   showHudPill: false,
   bayonetLethality: 1.25,
@@ -78,18 +81,18 @@ export function getUnitRole(u) {
   if (!u || !u.T) return 'other';
   if (u.T._napRole) return u.T._napRole;
   const k = u.T.key || u.type || '';
-  if (u.gun || u.T.gun) return 'artillery';
+  if (u.gun || u.T.gun || u.T.rank === 'gun') return 'artillery';
+  if (u.T.rank === 'crew' || k === 'gunner') return 'crew';
   if (u.T.mount) {
-    if (k === 'lancer') return 'cav_lancer';
+    if (k === 'lancer' || k === 'cossack') return k === 'cossack' ? 'cav_light' : 'cav_lancer';
     if (k === 'cuirassier' || k === 'heavyd') return 'cav_heavy';
     return 'cav_light';
   }
-  if (u.G && u.G.officer || k === 'officer') return 'officer';
+  if ((u.G && u.G.officer) || k === 'officer') return 'officer';
   if (u.banner || u.T.rank === 'standard' || k === 'eagle' || k === 'colours') return 'standard';
   if (u.T.rank === 'skirm' || k === 'voltigeur' || k === 'rifle' || k === 'jaeger' || k === 'partisan') return 'skirmish';
   if (k === 'garde' || k === 'guard' || k === 'highland' || k === 'grenadier' || k === 'pavlovsk') return 'elite';
   if (k === 'landwehr' || k === 'opolchenie') return 'militia';
-  if (k === 'cossack') return 'cav_light';
   if (u.weapon === 'bayonet' || k === 'ligne' || k === 'line') return 'line';
   return 'line';
 }
