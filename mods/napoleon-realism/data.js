@@ -3,12 +3,12 @@
 export function applyNapoleonicData(M) {
   const { Pt, Gt, Jt, wt, Uc, Ly } = M;
 
-  // 0. Fix Bug #1 globally: Keep shouldered muskets TWO-HANDED and cleanly in front of the chest (never behind the back)
+  // 0. Keep shouldered muskets TWO-HANDED at lower-chest / port-arms (never behind back, never at head height)
   if (Ly && Ly.shoulder) {
-    Object.assign(Ly.shoulder, { a: -0.92, gx: 0.44, gy: 8.5, two: 1 });
+    Object.assign(Ly.shoulder, { a: -1.08, gx: 0.3, gy: 9.6, two: 1 });
   }
   if (M.Kb && M.Kb.shoulder) {
-    Object.assign(M.Kb.shoulder, { a: -0.92, gx: 0.44, gy: 8.5, two: 1 });
+    Object.assign(M.Kb.shoulder, { a: -1.08, gx: 0.3, gy: 9.6, two: 1 });
   }
 
   // 1. Custom Bayonet Fencing Attacks (crisp windup & strong lunge/push)

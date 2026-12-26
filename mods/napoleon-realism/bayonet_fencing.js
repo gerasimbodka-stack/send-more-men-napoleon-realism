@@ -1,4 +1,4 @@
-// Napoleonic Realism Overhaul v3.0 — Bayonet Fencing, Aim Stabilization, Rank Wall Guard & Anti-Cavalry Impale
+// Napoleonic Realism Overhaul v3.0 — Bayonet Fencing, Natural Musket Carry, Aim Stabilization & Anti-Cavalry Impale
 import {
   cfg,
   isNapoleonicUnit,
@@ -21,49 +21,56 @@ export function initBayonetFencing(M, registry) {
   const Bb = M.Bb;
   if (!Bb || !Bb.prototype) return;
 
-  // 1. Visual bayonet posture in solveMusket
-  //    Fixes: (a) two-handed chest carry while running (never behind back),
-  //           (b) guaranteed reload drill animation whenever reload > 0,
-  //           (c) zero aim-jitter on distant skirmishers / partisans (stabilize aimE, face, and mc!)
+  // 1. Visual bayonet & musket posture in solveMusket
+  //    - Never raise rifle to head level while idle/waiting/marching
+  //    - Always lower aim and play full ramrod reload drill when reload > 0
+  //    - Stabilize aimE / face / mc when actually aiming so distant shooters never tremble
   const origSolveMusket = Bb.prototype.solveMusket;
   if (typeof origSolveMusket === 'function') {
     Bb.prototype.solveMusket = function napSolveMusket() {
-      // Fix Bug #2: Force reload drill animation whenever reloading (never stay stuck aiming!)
+      // Force reload drill animation whenever reloading (never stay stuck aiming!)
       if (this.reload > 0) {
         this.aiming = false;
-        this.aimB = Math.max(0, (this.aimB || 0) - 0.18);
+        this.aimB = Math.max(0, (this.aimB || 0) - 0.22);
         const minMax = (this.rng && this.rng.reload) || 5.5;
         if (!this.rlMax || this.rlMax <= 1.5 || this.reload > this.rlMax) {
           this.rlMax = Math.max(this.reload, minMax);
         }
       }
 
-      // Fix Bug #3 (Part A): Pre-stabilize elevation & facing before origSolveMusket projects the barrel
-      const isAimingNow = !!(cfg.enabled && cfg.bayonetOverhaul && !isPlayerControlled(this) && (this.aiming || this.aimB > 0.12) && this.reload <= 0);
-      if (isAimingNow) {
+      // Only line/skirmish units actively firing ('act' shot) or free-aiming with loaded gun stabilize aim
+      const isFiringShot = this.state === 'act' && this.act && this.act.A && this.act.A.missile;
+      const isActiveFreeAim = !!(this.rng && this.rng.free && this.aiming && this.reload <= 0);
+      if (cfg.enabled && cfg.bayonetOverhaul && !isPlayerControlled(this) && (isFiringShot || isActiveFreeAim)) {
         if (typeof this.aimE === 'number' && Number.isFinite(this.aimE)) {
           if (this._napSmoothAimE == null) this._napSmoothAimE = this.aimE;
-          else this._napSmoothAimE += 0.22 * (this.aimE - this._napSmoothAimE);
+          else this._napSmoothAimE += 0.24 * (this.aimE - this._napSmoothAimE);
           this.aimE = this._napSmoothAimE;
         }
         if (typeof this.face === 'number' && Number.isFinite(this.face)) {
           if (this._napSmoothFace == null) this._napSmoothFace = this.face;
-          else this._napSmoothFace = lerpAngle(this._napSmoothFace, this.face, 0.24);
+          else this._napSmoothFace = lerpAngle(this._napSmoothFace, this.face, 0.26);
           this.face = this._napSmoothFace;
         }
       } else {
         this._napSmoothAimE = null;
         this._napSmoothFace = null;
+        // Non-free line muskets (or out-of-range marching skirmishers) must NEVER hold aimB up at head height while idle!
+        const outOfRange = this.rng && this.rng.range && this.ndc > this.rng.range[1] + 4;
+        if (cfg.enabled && this.state === 'idle' && !isPlayerControlled(this) && ((this.rng && !this.rng.free) || outOfRange)) {
+          this.aiming = false;
+          this.aimB = Math.max(0, (this.aimB || 0) - 0.25);
+        }
       }
 
       origSolveMusket.call(this);
       if (!cfg.enabled || !cfg.bayonetOverhaul || isPlayerControlled(this)) return;
       if (!this.mc) return;
 
-      // Fix Bug #3 (Part B): Smooth-stabilize musket mount pose while aiming so distant shooters never tremble
-      if ((this.aiming || this.aimB > 0.12) && this.reload <= 0) {
+      // Smooth-stabilize musket pose ONLY while actually firing or free-aiming
+      if ((isFiringShot || isActiveFreeAim) && this.aimB > 0.12 && this.reload <= 0) {
         if (this._napStableMc) {
-          const damp = 0.22;
+          const damp = 0.24;
           this.mc.a = this._napStableMc.a + damp * (this.mc.a - this._napStableMc.a);
           this.mc.gx = this._napStableMc.gx + damp * (this.mc.gx - this._napStableMc.gx);
           this.mc.gy = this._napStableMc.gy + damp * (this.mc.gy - this._napStableMc.gy);
@@ -78,11 +85,10 @@ export function initBayonetFencing(M, registry) {
       }
       this._napStableMc = null;
 
-      if (this.weapon !== 'bayonet' || this.aimB > 0.25) return;
+      if (this.weapon !== 'bayonet' || this.aimB > 0.22) return;
       if (this.state !== 'idle' || this.reload > 0) return;
 
       const chargePose = M.Kb && M.Kb.charge;
-      const readyPose = (M.Kb && M.Kb.ready) || (M.Ly && M.Ly.ready);
       const spd = Math.hypot(this.vx3 || 0, this.vz3 || 0);
       const t = M.bX ? M.bX.t : 0;
 
@@ -100,14 +106,11 @@ export function initBayonetFencing(M, registry) {
           this.mc.two = 1;
         }
       } else if (spd > 1.35) {
-        // Fix Bug #1: Stateless two-handed port-arms carry across the chest (never drifts behind back!)
-        const baseA = readyPose ? readyPose.a : -0.92;
-        const baseGx = readyPose ? readyPose.gx : 0.42;
-        const baseGy = readyPose ? readyPose.gy : 8.5;
-        const ph = t * 9.8 + (this.id || 0) * 1.91;
-        const targetA = baseA + Math.sin(ph) * 0.048;
-        const targetGx = baseGx + Math.cos(ph) * 0.16;
-        const targetGy = baseGy - 0.1 + Math.sin(ph) * 0.12;
+        // Low-chest two-handed port-arms carry (gy=10.5 keeps weapon comfortably at chest/waist, NEVER head height!)
+        const ph = t * 9.6 + (this.id || 0) * 1.91;
+        const targetA = -0.82 + Math.sin(ph) * 0.045;
+        const targetGx = 0.2 + Math.cos(ph) * 0.15;
+        const targetGy = 10.4 + Math.sin(ph) * 0.12;
         this.mc.a += 0.24 * (targetA - this.mc.a);
         this.mc.gx += 0.24 * (targetGx - this.mc.gx);
         this.mc.gy += 0.24 * (targetGy - this.mc.gy);
