@@ -38,9 +38,9 @@ export function initBayonetFencing(M, registry) {
         }
       }
 
-      // Only line/skirmish units actively firing ('act' shot) or free-aiming with loaded gun stabilize aim
+      // Only stabilize aim during an active shot windup/fire ('act') or final 0.35s before a free-aim shot
       const isFiringShot = this.state === 'act' && this.act && this.act.A && this.act.A.missile;
-      const isActiveFreeAim = !!(this.rng && this.rng.free && this.aiming && this.reload <= 0);
+      const isActiveFreeAim = !!(this.rng && this.rng.free && this.aiming && this.reload <= 0 && (this.cool || 0) <= 0.35);
       if (cfg.enabled && cfg.bayonetOverhaul && !isPlayerControlled(this) && (isFiringShot || isActiveFreeAim)) {
         if (typeof this.aimE === 'number' && Number.isFinite(this.aimE)) {
           if (this._napSmoothAimE == null) this._napSmoothAimE = this.aimE;
@@ -55,11 +55,10 @@ export function initBayonetFencing(M, registry) {
       } else {
         this._napSmoothAimE = null;
         this._napSmoothFace = null;
-        // Non-free line muskets (or out-of-range marching skirmishers) must NEVER hold aimB up at head height while idle!
-        const outOfRange = this.rng && this.rng.range && this.ndc > this.rng.range[1] + 4;
-        if (cfg.enabled && this.state === 'idle' && !isPlayerControlled(this) && ((this.rng && !this.rng.free) || outOfRange)) {
+        // Idle / moving / cooling-down infantry & skirmishers MUST drop aimB cleanly so rifles stay at chest, NEVER head height!
+        if (cfg.enabled && this.state === 'idle' && !isPlayerControlled(this)) {
           this.aiming = false;
-          this.aimB = Math.max(0, (this.aimB || 0) - 0.25);
+          this.aimB = Math.max(0, (this.aimB || 0) - 0.3);
         }
       }
 
@@ -67,8 +66,8 @@ export function initBayonetFencing(M, registry) {
       if (!cfg.enabled || !cfg.bayonetOverhaul || isPlayerControlled(this)) return;
       if (!this.mc) return;
 
-      // Smooth-stabilize musket pose ONLY while actually firing or free-aiming
-      if ((isFiringShot || isActiveFreeAim) && this.aimB > 0.12 && this.reload <= 0) {
+      // Smooth-stabilize musket pose ONLY while actually firing or final free-aim fraction
+      if ((isFiringShot || isActiveFreeAim) && this.aimB > 0.14 && this.reload <= 0) {
         if (this._napStableMc) {
           const damp = 0.24;
           this.mc.a = this._napStableMc.a + damp * (this.mc.a - this._napStableMc.a);
@@ -105,15 +104,16 @@ export function initBayonetFencing(M, registry) {
           this.mc.gy += blend * (targetGy - this.mc.gy);
           this.mc.two = 1;
         }
-      } else if (spd > 1.35) {
-        // Low-chest two-handed port-arms carry (gy=10.5 keeps weapon comfortably at chest/waist, NEVER head height!)
-        const ph = t * 9.6 + (this.id || 0) * 1.91;
-        const targetA = -0.82 + Math.sin(ph) * 0.045;
-        const targetGx = 0.2 + Math.cos(ph) * 0.15;
-        const targetGy = 10.4 + Math.sin(ph) * 0.12;
-        this.mc.a += 0.24 * (targetA - this.mc.a);
-        this.mc.gx += 0.24 * (targetGx - this.mc.gx);
-        this.mc.gy += 0.24 * (targetGy - this.mc.gy);
+      } else {
+        // Low-chest two-handed port-arms carry (a=-0.26, gy=10.1 keeps barrel comfortably across chest, NEVER by head!)
+        const ph = t * 9.2 + (this.id || 0) * 1.91;
+        const moveAmp = spd > 0.8 ? 1 : 0.2;
+        const targetA = -0.26 + Math.sin(ph) * 0.03 * moveAmp;
+        const targetGx = -1.8 + Math.cos(ph) * 0.12 * moveAmp;
+        const targetGy = 10.1 + Math.sin(ph) * 0.1 * moveAmp;
+        this.mc.a += 0.26 * (targetA - this.mc.a);
+        this.mc.gx += 0.26 * (targetGx - this.mc.gx);
+        this.mc.gy += 0.26 * (targetGy - this.mc.gy);
         this.mc.two = 1;
       }
     };
@@ -285,9 +285,9 @@ export function initBayonetFencing(M, registry) {
       const nx = dx / d;
       const nz = dz / d;
 
-      if (isButt && target.alive && !target.down) {
-        target.kbx += nx * 2.9;
-        target.kbz += nz * 2.9;
+      if (isButt && target.alive && !target.down && Number.isFinite(nx) && Number.isFinite(nz)) {
+        target.kbx = (Number.isFinite(target.kbx) ? target.kbx : 0) + nx * 2.9;
+        target.kbz = (Number.isFinite(target.kbz) ? target.kbz : 0) + nz * 2.9;
         if (typeof target.stagger === 'function' && M.jn() < 0.78) {
           target.stagger(0.45);
         }
@@ -394,8 +394,10 @@ export function initBayonetFencing(M, registry) {
         runner._napImpaleMap.set(inf, now);
         const effSpd = Math.max(spd, closingSpd);
         const impaleDmg = (cav ? 34 + Math.min(40, effSpd * 7.8) : 18 + Math.min(28, effSpd * 5.2)) * (cfg.bayonetLethality || 1.2);
-        runner._via = 'melee';
-        runner.takeHit(inf, cav ? 'leg' : 'chest', impaleDmg, nx, nz, 0.12, true);
+        if (Number.isFinite(impaleDmg) && Number.isFinite(nx) && Number.isFinite(nz)) {
+          runner._via = 'melee';
+          runner.takeHit(inf, cav ? 'leg' : 'chest', impaleDmg, nx, nz, 0.12, true);
+        }
         runner.vx3 = 0;
         runner.vz3 = 0;
         runner.kbx += nx * Math.min(6.8, (cav ? 3.2 : 2.3) + effSpd * 0.85);

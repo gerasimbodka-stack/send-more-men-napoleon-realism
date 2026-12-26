@@ -3,12 +3,16 @@
 export function applyNapoleonicData(M) {
   const { Pt, Gt, Jt, wt, Uc, Ly } = M;
 
-  // 0. Keep shouldered muskets TWO-HANDED at lower-chest / port-arms (never behind back, never at head height)
-  if (Ly && Ly.shoulder) {
-    Object.assign(Ly.shoulder, { a: -1.08, gx: 0.3, gy: 9.6, two: 1 });
+  // 0. Keep muskets TWO-HANDED at chest / port-arms level (NEVER raised above/next to head while marching or waiting!)
+  if (Ly) {
+    if (Ly.shoulder) Object.assign(Ly.shoulder, { a: -0.30, gx: -1.8, gy: 10.2, two: 1 });
+    if (Ly.ready) Object.assign(Ly.ready, { a: -0.18, gx: -2.2, gy: 9.4, two: 1 });
+    if (Ly.charge) Object.assign(Ly.charge, { a: 0.08, gx: -2.8, gy: 7.6, two: 1 });
   }
-  if (M.Kb && M.Kb.shoulder) {
-    Object.assign(M.Kb.shoulder, { a: -1.08, gx: 0.3, gy: 9.6, two: 1 });
+  if (M.Kb) {
+    if (M.Kb.shoulder) Object.assign(M.Kb.shoulder, { a: -0.30, gx: -1.8, gy: 10.2, two: 1 });
+    if (M.Kb.ready) Object.assign(M.Kb.ready, { a: -0.18, gx: -2.2, gy: 9.4, two: 1 });
+    if (M.Kb.charge) Object.assign(M.Kb.charge, { a: 0.08, gx: -2.8, gy: 7.6, two: 1 });
   }
 
   // 1. Custom Bayonet Fencing Attacks (crisp windup & strong lunge/push)

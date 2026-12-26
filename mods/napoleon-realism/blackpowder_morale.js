@@ -86,6 +86,7 @@ function applyMusketWoundAndBrutality(M, victim, att, part, dmg) {
   else if (dAtt > 20) dmg *= 0.88;
 
   // Engine stores max HP as `hpMax`! (Earlier versions mistakenly read `maxHp` which was undefined)
+  if (!Number.isFinite(dmg)) return 0;
   const maxHp = victim.hpMax || victim.hp || 100;
   const remHp = victim.hp - dmg;
 
@@ -215,25 +216,29 @@ export function initBlackPowderAndMorale(M, registry) {
 
       origStartShoot.call(this);
 
-      if (this.act && this.act.shot) {
+      if (this.act && this.act.shot && Number.isFinite(this.act.shot.dx) && Number.isFinite(this.act.shot.dz)) {
         const skill = this.T && this.T._napSkill != null ? this.T._napSkill : 0.8;
-        if (this.target && this.target.active && this.target.active() && !this.rng.arc) {
-          const tvx = this.target.vx3 || 0;
-          const tvz = this.target.vz3 || 0;
+        if (this.target && this.target.active && this.target.active() && !this.rng.arc && Number.isFinite(this.target.x) && Number.isFinite(this.target.z)) {
+          const tvx = Number.isFinite(this.target.vx3) ? this.target.vx3 : 0;
+          const tvz = Number.isFinite(this.target.vz3) ? this.target.vz3 : 0;
           const tspd = Math.hypot(tvx, tvz);
           if (tspd > 1.4) {
             const leadT = (0.16 + targetDist / (this.rng.speed || 112)) * Math.min(1.0, 0.55 + skill * 0.45);
             const px = this.target.x + tvx * leadT - this.x;
             const pz = this.target.z + tvz * leadT - this.z;
             const pd = Math.hypot(px, pz) || 1;
-            this.act.shot.dx = this.act.shot.dx * 0.22 + (px / pd) * 0.78;
-            this.act.shot.dz = this.act.shot.dz * 0.22 + (pz / pd) * 0.78;
-            const wantFace = Math.atan2(this.act.shot.dz, this.act.shot.dx);
-            let diff = wantFace - (this.face || 0);
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            const turnK = getUnitRole(this) === 'skirmish' && targetDist > 30 ? 0.3 : 0.72;
-            this.face = (this.face || 0) + diff * turnK;
+            const ndx = this.act.shot.dx * 0.22 + (px / pd) * 0.78;
+            const ndz = this.act.shot.dz * 0.22 + (pz / pd) * 0.78;
+            if (Number.isFinite(ndx) && Number.isFinite(ndz) && Math.hypot(ndx, ndz) > 0.01) {
+              this.act.shot.dx = ndx;
+              this.act.shot.dz = ndz;
+              const wantFace = Math.atan2(ndz, ndx);
+              let diff = wantFace - (Number.isFinite(this.face) ? this.face : 0);
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              const turnK = getUnitRole(this) === 'skirmish' && targetDist > 30 ? 0.3 : 0.72;
+              if (Number.isFinite(diff)) this.face = (Number.isFinite(this.face) ? this.face : 0) + diff * turnK;
+            }
           }
         }
 
@@ -526,10 +531,10 @@ export function initBlackPowderAndMorale(M, registry) {
         if (!ally.gun && !isCavalry(ally) && ally.morS !== 'broken') {
           if (enemyNear && ally.state === 'idle' && Math.hypot(ally.vx3 || 0, ally.vz3 || 0) < 0.9) {
             const wantAng = Math.atan2(enemyNear.z - ally.z, enemyNear.x - ally.x);
-            let dAng = wantAng - (ally.face || 0);
+            let dAng = wantAng - (Number.isFinite(ally.face) ? ally.face : 0);
             while (dAng > Math.PI) dAng -= Math.PI * 2;
             while (dAng < -Math.PI) dAng += Math.PI * 2;
-            ally.face = (ally.face || 0) + dAng * 0.35;
+            if (Number.isFinite(dAng)) ally.face = (Number.isFinite(ally.face) ? ally.face : 0) + dAng * 0.35;
             if (ally.reload <= 0 && ally.canShoot && ally.canShoot()) {
               readyCount++;
             } else if (ally.reload > 0.6) {
