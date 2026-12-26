@@ -18,7 +18,7 @@ function getGameLang() {
 const STRINGS = {
   en: {
     title: '✠ NAPOLEONIC REALISM • 1812 ✠',
-    badge: 'v3.1',
+    badge: 'v3.1.1',
     subtitle: 'Imperial Field Dispatch — Press F9 or Alt+N to toggle',
     reset: 'Reset',
     telemetry: { smoke: 'SMOKE', morale: 'MORALE', weather: 'WEATHER', ranks: 'SQUARES' },
@@ -68,7 +68,7 @@ const STRINGS = {
   },
   ru: {
     title: '✠ НАПОЛЕОНОВСКИЙ РЕАЛИЗМ • 1812 ✠',
-    badge: 'v3.1',
+    badge: 'v3.1.1',
     subtitle: 'Полевой штаб 1812 года — F9 или Alt+N для скрытия',
     reset: 'Сброс',
     telemetry: { smoke: 'ДЫМ', morale: 'МОРАЛЬ', weather: 'ПОГОДА', ranks: 'КАРЕ' },

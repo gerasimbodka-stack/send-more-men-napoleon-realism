@@ -318,9 +318,9 @@ function assignColumnSlots(M, bKey, bs, units, targetX, targetZ, posture = POSTU
   bs.fz = dz / dist;
   const face = Math.atan2(bs.fz, bs.fx);
 
-  const files = Math.min(7, Math.max(4, Math.ceil(n / 3)));
-  const fileSp = 1.48;
-  const rankSp = 1.56;
+  const files = Math.min(6, Math.max(3, Math.ceil(n / 3)));
+  const fileSp = 1.72;
+  const rankSp = 1.88;
   const sorted = units.slice().sort((a, b) => {
     const ra = getUnitRole(a), rb = getUnitRole(b);
     const pa = (ra === 'officer' || ra === 'standard') ? 1 : 0;
@@ -344,8 +344,16 @@ function assignLineSlots(M, bKey, bs, units, targetX, targetZ, ranksCount, postu
   const dx = targetX - bs.anchorX;
   const dz = targetZ - bs.anchorZ;
   const dist = Math.hypot(dx, dz) || 1;
-  bs.fx = dx / dist;
-  bs.fz = dz / dist;
+  let fx = dx / dist;
+  let fz = dz / dist;
+  // Keep firing lines broad & parallel to the battle front unless enemy is very close (<24m)
+  if (dist > 24 && Math.abs(fz) > 0.42) {
+    fz = Math.sign(fz) * 0.42;
+    const fxSign = fx >= 0 ? 1 : -1;
+    fx = fxSign * Math.sqrt(Math.max(0.1, 1 - fz * fz));
+  }
+  bs.fx = fx;
+  bs.fz = fz;
   const rx = -bs.fz;
   const rz = bs.fx;
   const face = Math.atan2(bs.fz, bs.fx);
@@ -359,16 +367,16 @@ function assignLineSlots(M, bKey, bs, units, targetX, targetZ, ranksCount, postu
   }
 
   fighters.sort((a, b) => {
-    if (a._napOrderLat == null) a._napOrderLat = (a.x - bs.anchorX) * rx + (a.z - bs.anchorZ) * rz;
-    if (b._napOrderLat == null) b._napOrderLat = (b.x - bs.anchorX) * rx + (b.z - bs.anchorZ) * rz;
-    return a._napOrderLat - b._napOrderLat || a.id - b.id;
+    const la = (a.x - bs.anchorX) * rx + (a.z - bs.anchorZ) * rz;
+    const lb = (b.x - bs.anchorX) * rx + (b.z - bs.anchorZ) * rz;
+    return la - lb || a.id - b.id;
   });
 
   const fn = fighters.length;
   const ranks = Math.max(2, Math.min(3, ranksCount || 2));
   const files = Math.max(1, Math.ceil(Math.max(1, fn) / ranks));
-  const fileSp = 1.54;
-  const rankSp = 1.62;
+  const fileSp = 1.78;
+  const rankSp = 1.95;
 
   for (let rank = 0; rank < ranks && fn > 0; rank++) {
     const start = rank * files;
@@ -378,7 +386,7 @@ function assignLineSlots(M, bKey, bs, units, targetX, targetZ, ranksCount, postu
     const rankSlice = fighters.slice(start, end);
     const fwd = -rank * rankSp;
     // Stagger rear ranks laterally so they fire between front-rank shoulders cleanly!
-    const stag = rank === 1 ? 0.48 * fileSp : rank === 2 ? -0.35 * fileSp : 0;
+    const stag = rank === 1 ? 0.5 * fileSp : rank === 2 ? -0.35 * fileSp : 0;
     for (let file = 0; file < rankSlice.length; file++) {
       const u = rankSlice[file];
       if (!u) continue;
@@ -389,10 +397,10 @@ function assignLineSlots(M, bKey, bs, units, targetX, targetZ, ranksCount, postu
 
   // Officers & standard bearers march right behind Rank 1 center, never charging ahead solo!
   for (let c = 0; c < command.length; c++) {
-    const lat = (c - (command.length - 1) / 2) * 1.4;
+    const lat = (c - (command.length - 1) / 2) * 1.65;
     tacState.unitSlot.set(command[c], {
       bodyKey: bKey,
-      relFwd: -Math.min(ranks, 2) * rankSp - 0.8,
+      relFwd: -Math.min(ranks, 2) * rankSp - 1.1,
       relLat: lat,
       face,
       posture,
@@ -412,17 +420,17 @@ function assignDiamondSlots(M, units, cx, cz, targetX, targetZ) {
   const rx = -fz;
   const rz = fx;
   const face = Math.atan2(fz, fx);
-  const sorted = units.slice().sort((a, b) => a.id - b.id);
-  const lead = Math.min(18, Math.max(7, dist * 0.42));
+  const sorted = units.slice().sort((a, b) => ((a.x - cx) * rx + (a.z - cz) * rz) - ((b.x - cx) * rx + (b.z - cz) * rz) || a.id - b.id);
+  const lead = Math.min(14, Math.max(5, dist * 0.35));
   const halfRows = Math.max(1, Math.ceil(Math.sqrt(n)));
 
   let idx = 0;
   let row = 0;
   while (idx < n) {
     const rowWidth = row <= halfRows ? Math.min(n - idx, row + 1) : Math.min(n - idx, Math.max(1, 2 * halfRows - row + 1));
-    const fwd = lead - row * 2.05;
+    const fwd = lead - row * 2.95;
     for (let j = 0; j < rowWidth; j++) {
-      const lat = (j - (rowWidth - 1) / 2) * 1.9;
+      const lat = (j - (rowWidth - 1) / 2) * 2.55;
       const [sx, sz] = clampToMap(M, cx + fx * fwd + rx * lat, cz + fz * fwd + rz * lat, 9);
       tacState.unitSlot.set(sorted[idx], { x: sx, z: sz, face, posture: 'diamond', rank: row });
       idx++;
@@ -455,7 +463,7 @@ function moveToWorld(u, tx, tz, face, maxSpd) {
   const dx = tx - u.x;
   const dz = tz - u.z;
   const d = Math.hypot(dx, dz);
-  if (!Number.isFinite(d) || d <= 0.42) return null;
+  if (!Number.isFinite(d) || d <= 0.25) return null;
   const baseSpd = Number.isFinite(u.spd) ? u.spd : 1;
   const spdMul = maxSpd * baseSpd * (u.sev && (u.sev.lf || u.sev.ln) ? 0.35 : 1);
   const safeFace = Number.isFinite(face) ? face : (Number.isFinite(u.face) ? u.face : 0);
@@ -658,7 +666,7 @@ export function initFormationsAndTactics(M, registry) {
     }
 
     // 3. Per-Platoon Doctrinal Director, Skirmisher Screen & Smart Cavalry Commander
-    const tickInterval = cfg.largeScaleCompat && Sb.length > 1500 ? 0.7 : (cfg.largeScaleCompat && Sb.length > 600 ? 0.42 : 0.22);
+    const tickInterval = cfg.largeScaleCompat && Sb.length > 1500 ? 0.65 : (cfg.largeScaleCompat && Sb.length > 600 ? 0.35 : 0.15);
     if (now - tacState.lastTick < tickInterval) return;
     tacState.lastTick = now;
 
@@ -794,6 +802,7 @@ export function initFormationsAndTactics(M, registry) {
           posture: POSTURE.AUTO,
           anchorX: bx,
           anchorZ: bz,
+          wingOffsetZ: bz - teamCz,
           fx: A.f,
           fz: 0,
           squareCenter: null,
@@ -869,7 +878,8 @@ export function initFormationsAndTactics(M, registry) {
           nextPosture = useColumn ? POSTURE.COLUMN : POSTURE.LINE;
 
           if (nearMain) {
-            const routedTgt = routeWithBridges(M, prev.anchorX, prev.anchorZ, nearMain.x, nearMain.z, A.f);
+            const wingZ = mainDist > 26 ? Math.max(-(M.cd || 70) + 12, Math.min((M.cd || 70) - 12, (oppInfN ? oppCz : teamCz) + (prev.wingOffsetZ || 0) * 0.78)) : nearMain.z;
+            const routedTgt = routeWithBridges(M, prev.anchorX, prev.anchorZ, nearMain.x, wingZ, A.f);
             if (routedTgt.viaBridge) {
               nextPosture = POSTURE.COLUMN;
               moveTarget = routedTgt;
@@ -889,7 +899,7 @@ export function initFormationsAndTactics(M, registry) {
         }
 
         const faceX = nearMain ? nearMain.x : bx + A.f * 45;
-        const faceZ = nearMain ? nearMain.z : bz;
+        const faceZ = nearMain ? (mainDist > 26 ? Math.max(-(M.cd || 70) + 12, Math.min((M.cd || 70) - 12, (oppInfN ? oppCz : teamCz) + (prev.wingOffsetZ || 0) * 0.78)) : nearMain.z) : bz;
 
         if (nextPosture === POSTURE.SQUARE && bUnits.length >= 4) {
           const sc = prev.squareCenter || { x: bx, z: bz };
@@ -931,7 +941,7 @@ export function initFormationsAndTactics(M, registry) {
         else if (nextPosture === POSTURE.CHARGE && teamDominantPosture !== POSTURE.SQUARE) teamDominantPosture = POSTURE.CHARGE;
       }
 
-      // B) Smart Skirmisher Screen (18m ahead of friendly line, loose 2.8m chain, retreats cleanly to nearest infantry vs cavalry!)
+      // B) Wide Loose Skirmisher Screen (4.4m intervals, 19m ahead of main line, never huddles!)
       if (skirmUnits.length > 0 && oppUnits.length > 0) {
         const sortedSk = skirmUnits.slice().sort((a, b) => a.z - b.z || a.id - b.id);
         const dirToOppX = oppInfN ? oppCx - teamCx : A.f * 40;
@@ -941,13 +951,13 @@ export function initFormationsAndTactics(M, registry) {
         const fz = dirToOppZ / dirD;
         const rx = -fz, rz = fx;
         const face = Math.atan2(fz, fx);
-        const screenDist = 17;
+        const screenDist = 19;
         const baseX = teamCx + fx * screenDist;
         const baseZ = teamCz + fz * screenDist;
 
         for (let i = 0; i < sortedSk.length; i++) {
           const sk = sortedSk[i];
-          const lat = (i - (sortedSk.length - 1) / 2) * 3.0;
+          const lat = (i - (sortedSk.length - 1) / 2) * 4.4;
           const [sx, sz] = clampToMap(M, baseX + rx * lat, baseZ + rz * lat, 8);
           tacState.unitSlot.set(sk, { x: sx, z: sz, face, posture: POSTURE.SKIRMISH, platoonCenters });
         }
@@ -986,7 +996,7 @@ export function initFormationsAndTactics(M, registry) {
             const routed = routeWithBridges(M, cx, cz, tx, tz, A.f);
             const [clx, clz] = clampToMap(M, routed.x, routed.z, 10);
             const dTgt = dist2D(cx, cz, clx, clz);
-            if (dTgt > 15 || tgt.napSquareBrace) {
+            if (dTgt > 8 || tgt.napSquareBrace) {
               assignDiamondSlots(M, heavyCav, cx, cz, clx, clz);
               for (const c of heavyCav) c._napInDiamond = true;
               if (now - (tacState._lastDiamShout || -99) > 14) {
@@ -1020,7 +1030,7 @@ export function initFormationsAndTactics(M, registry) {
             : { x: (oppCx || 0) + A.f * 14, z: flankZ };
           // Light cavalry sweeps outer flanks cleanly across shallow banks rather than clogging the center bridge
           const [tx, tz] = clampToMap(M, goalPt.x, goalPt.z, 10);
-          if (dist2D(cx, cz, tx, tz) > 15) {
+          if (dist2D(cx, cz, tx, tz) > 8) {
             assignDiamondSlots(M, lightCav, cx, cz, tx, tz);
             for (const c of lightCav) c._napInDiamond = true;
             if (now - (tacState._lastFlankShout || -99) > 15) {
@@ -1156,11 +1166,12 @@ export function initFormationsAndTactics(M, registry) {
 
           const maxR = (this.rng && this.rng.range ? this.rng.range[1] : 84) * 0.96;
           const fireTgt = this.canShoot() ? findShootTarget(M, this, maxR, true) : null;
-          // Stay 17m ahead of main infantry line: march forward cleanly whenever behind screen position!
+          // Enforce wide 4.4m skirmisher intervals (step smoothly into screen slot whenever >2.2m off-position!)
           if (skSlot) {
             const toSlotDist = dist2D(this.x, this.z, skSlot.x, skSlot.z);
             const fwdNeed = (skSlot.x - this.x) * Math.cos(skSlot.face) + (skSlot.z - this.z) * Math.sin(skSlot.face);
-            if (fwdNeed > 4.5 || toSlotDist > 12) {
+            const readyToFireNow = fireTgt && this.reload <= 0 && this.cool <= 0 && this.state === 'idle';
+            if ((fwdNeed > 2.2 || toSlotDist > 2.4) && !(readyToFireNow && toSlotDist < 5.0)) {
               this.kneel = false;
               const mv = moveToWorld(this, skSlot.x, skSlot.z, skSlot.face, 2.75);
               if (mv) return mv;
@@ -1292,19 +1303,21 @@ export function initFormationsAndTactics(M, registry) {
             this.napCharging = true;
             this.kneel = false;
             this.aiming = false;
-            if (nearThreat && nearThreat.d < 11) {
+            if (nearThreat && nearThreat.d < 5.5) {
               return this.seek(nearThreat.e.x, nearThreat.e.z, 3.35 * this.spd, Math.atan2(nearThreat.e.z - this.z, nearThreat.e.x - this.x));
             }
-            const mv = moveToWorld(this, slot.x, slot.z, slot.face, 3.25);
+            const mv = moveToWorld(this, slot.x, slot.z, slot.face, 3.15);
             if (mv) return mv;
             return this.ret(0, 0, slot.face);
           }
 
-          // LINE / COLUMN Platoon Movement & Volley Firing (NEVER turn around to walk backwards to slot!)
+          // LINE / COLUMN Platoon Movement & Volley Firing (crisp alignment in rank & file, NEVER step backwards!)
           const dSlot = dist2D(this.x, this.z, slot.x, slot.z);
-          const slotDotFwd = (slot.x - this.x) * Math.cos(slot.face) + (slot.z - this.z) * Math.sin(slot.face);
-          const needForwardOrLateral = slotDotFwd > -0.75;
-          if ((isMarching && slotDotFwd > -1.2) || (dSlot > 1.25 && needForwardOrLateral)) {
+          const slotCos = Math.cos(slot.face), slotSin = Math.sin(slot.face);
+          const slotDotFwd = (slot.x - this.x) * slotCos + (slot.z - this.z) * slotSin;
+          const slotLatErr = Math.abs(-(slot.x - this.x) * slotSin + (slot.z - this.z) * slotCos);
+          const needsAlign = slotDotFwd > -0.45 ? dSlot > 0.35 : slotLatErr > 0.55;
+          if ((isMarching && slotDotFwd > -0.8) || needsAlign) {
             this.kneel = false;
             const mv = moveToWorld(this, slot.x, slot.z, slot.face, eff === POSTURE.COLUMN ? 2.55 : 2.22);
             if (mv) return mv;
